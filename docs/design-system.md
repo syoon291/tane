@@ -7,38 +7,46 @@ status: current
 
 # Design System
 
-Calm and reading-first, built for a 390px phone in light and dark (`prefers-color-scheme`). One column, max 600px.
+Calm and reading-first, built to feel like a native iOS app (Apple HIG) on a 390px iPhone, in light and dark (`prefers-color-scheme`). One column, max 600px.
 
 ## Tokens (`:root`, redefined for dark)
 
 | Token | Use |
 |-------|-----|
-| `--bg`, `--surface`, `--surface-2`, `--line` | Page, cards, quiet buttons, card edges |
-| `--ink`, `--muted` | Text, secondary text (7:1 on every surface) |
-| `--accent`, `--accent-ink` | Links, primary buttons, the seed mark |
+| `--bg`, `--surface`, `--surface-2`, `--line` | iOS grouped background (`#f2f2f7` / black), grouped cells and cards, fills (the segmented track, quiet buttons), separators and hairlines (also the sheet grabber) |
+| `--ink`, `--muted` | Label, secondary label (7:1 on every surface, so darker than iOS's own) |
+| `--pressed`, `--seg-on`, `--bar`, `--chevron` | A row while pressed, the selected segment, the bars' material (under a blur), a row's trailing chevron |
+| `--accent`, `--accent-ink` | The tint: links, the back control, bar buttons, the current tab, primary buttons, the seed mark. Green, not iOS blue, because blue is Claude's voice |
 | `--supports` (green), `--contradicts` (red), `--extends` (cyan) | Link kinds between ideas; always with a text label and a mark shape (square, diamond, circle). `--supports`/`--contradicts` also color good/bad messages |
 | `--mine`, `--mine-soft`, `--mine-ink` | The owner's own content and actions only: "Your notes", note and idea cards, the "+" button, the note sheet's top edge, Mine buttons (`--mine-ink` on `--mine`). Never used for source content |
 | `--claude`, `--claude-soft`, `--claude-ink` | Claude's take only (perspectives, discussions, the "Replying to" line, the Replies to Claude chip): a blue third voice, with a "Claude · …" label and a sparkle mark (`.claude-mark`), never used for the videos or the owner |
 | `--demo-soft` | The demo bar |
-| `--serif`, `--sans` | Serif (system: New York / Georgia) for headings, claims, quotes, prompts; sans for UI |
+| `--serif`, `--sans`, `--display` | The system font stack (`-apple-system`, SF Pro Text / Display, `system-ui`, …) for UI and titles; serif (New York / Georgia) for the reading content: claims, quotes, prompts, the take |
 
-Contrast floors are enforced by `scripts/contrast.mjs` through the fast check (command in docs/docsic.json): ink and muted 7:1 on bg/surface/surface-2, colored text 4.5:1, ink 7:1 on the soft backgrounds. The three voices (`--accent`, `--mine`, `--claude`) keep their hues at least 60° apart in both themes, so they are never confusable. Change lightness, not hue.
+Contrast floors are enforced by `scripts/contrast.mjs` through the fast check (command in docs/docsic.json): ink and muted 7:1 on bg/surface/surface-2, colored text 4.5:1, ink 7:1 on the soft backgrounds, ink 7:1 and muted 4.5:1 on `--pressed` and `--bar`, ink 7:1 on `--seg-on`, the tint and `--mine` 4.5:1 on `--bar`, the chevron 3:1 on `--surface`. The three voices (`--accent`, `--mine`, `--claude`) keep their hues at least 60° apart in both themes, so they are never confusable. Change lightness, not hue.
+
+## Type (iOS scale)
+
+Large title 34 bold (`h2.page-title`; an idea's claim 26 serif), title 22, headline and bar title 17 semibold, body 17, subheadline 15, footnote 13 (section headers, the breadcrumb, meta lines), tab labels 11.
 
 ## Components
 
-- Rows (`.row`): a full-width link card with a serif title, summary and a muted meta line.
-- Breadcrumb (`.crumbs`): wraps, `›` separators, 44px-tall links.
+- Navigation bar (`.top`, `.nav-back`, `.nav-title`, `.brand`): the page background with no hairline at the top; `.scrolled` gives it the translucent `--bar` material (saturate + blur), a hairline and the compact title. The back control is a chevron and the parent's name in the tint; the Data button is a plain tinted glyph.
+- Inset grouped lists (`.rows`, `.row`): one `--surface` card with 10px corners on the grouped background; rows have no borders of their own, hairline separators inset 16px from the left, a trailing chevron (`--chevron`), 44px minimum height, `--pressed` while pressed. Section headers (`h3`) are footnote, uppercase, `--muted`, inset 16px like the rows.
+- Collapsible entries (`.fold-head`, `.fold-title`, `.fold-sum`, `.fold-chev`, `.fold-body`, `.fold-all`): a full-width head button with a `--mine` disclosure chevron (down open, right collapsed); collapsed, `.fold-sum` shows the first line, ellipsized.
+
+- Breadcrumb (`.crumbs`): under the large title, footnote size, wraps, `›` separators, 44px-tall tap areas.
 - Video card (`.card.video`), quotes (`.quote`, serif italic with a left rule), prompts (serif cards).
 - Link groups (`.link-group.kind-*`): a colored heading with its mark, items with a colored left edge, a direction line and the why.
 - Your notes (`.mine-section`): dashed `--mine` border on `--mine-soft`, always after and outside the source block.
 - The owner's cards (`.mine-card`): a `--mine` left edge and a "You · <date>" line (`.you`); an own idea (`.mine-card.idea`) on `--mine-soft` with a "Your idea" badge. Their links (`.mine-links`): kind, name, type.
 - Claude's take (`.claude-take`): a `<details>` on `--claude-soft` with a solid `--claude` edge (thicker on the left), a summary with the label, a serif "Claude's take" and a chevron; inside, the verdict pill (`.verdict`), take, better version, question and the Reply button (`--mine`, because it writes the owner's note). `.claude-row` for the Discussions rows, `.reply-to` on reply cards, `.chip` / `.chip-claude` for Mine's filters.
-- The map (`.map`, `.map-svg`): a `--surface` panel; bubbles (`.bubble`) in an accent tint with an `--accent` edge and a serif label, idea dots (`.dot`, `--accent`), ghosts (`.ghost`, dashed `--muted`), own ideas (`.mine-node`, a `--mine` diamond), the wrote-about dot (`.wrote-mark`); lines `.edge-supports` solid, `.edge-contradicts` dashed, `.edge-extends` dotted, `.edge-mine` dash-dot; the key (`.map-legend`, `.key-*`). The bar above it: `.back-link`, the Map | List segmented control (`.seg`, `.seg-btn[aria-pressed]`), filter chips (`.chip`, `.chip-mine`) and `.folder-pick`. SVG text overrides the global `svg { stroke }` rule.
-- Tab bar (`.tabs`), the "+" button (`.fab`, 60px, `--mine`), the toast (`.toast`), the note sheet (`.mine-sheet`, `.note-form`, `.note-links`, `.link-search`).
-- Buttons: `.btn` (accent), `.btn.ghost`, `.icon-btn` (44px), `.link-btn`.
-- Bottom sheet: `<dialog>` with `.sheet`, safe-area padding.
+- The map (`.map`, `.map-svg`): a `--surface` panel; bubbles (`.bubble`) in an accent tint with an `--accent` edge and a serif label, idea dots (`.dot`, `--accent`), ghosts (`.ghost`, dashed `--muted`), own ideas (`.mine-node`, a `--mine` diamond), the wrote-about dot (`.wrote-mark`); lines `.edge-supports` solid, `.edge-contradicts` dashed, `.edge-extends` dotted, `.edge-mine` dash-dot; the key (`.map-legend`, `.key-*`). The bar above it: the Map | List iOS segmented control (`.seg` track on `--surface-2`, `.seg-btn[aria-pressed]` raised on `--seg-on` with `--seg-shadow`), filter chips (`.chip`, `.chip-mine`) and `.folder-pick`. SVG text overrides the global `svg { stroke }` rule.
+- Tab bar (`.tabs`): iOS translucent `--bar` material with a blur and a top hairline, icon over an 11px label, the tint on the current tab (`--mine` on Mine), safe-area padding; the "+" button (`.fab`, 56px, `--mine`), the toast (`.toast`), the note sheet (`.mine-sheet`, `.note-form`, `.note-links`, `.link-search`).
+- Buttons: `.btn` (tint, 50px, 12px corners), `.btn.ghost` (tint text on `--surface-2`; `--mine` text in the note sheet), `.icon-btn` (44px round), `.link-btn`. Pressed buttons dim instead of scaling.
+- Bottom sheet: `<dialog>` with `.sheet`: iOS sheet with 12px top corners and a grabber (`.sheet::before`, decorative; `--mine` on the note sheet), safe-area padding.
 
-Safe-area insets pad the header, body sides and sheet bottom; tap targets are at least 44px; body text 17px.
+Safe-area insets (`env(safe-area-inset-*)`) pad the navigation bar (top and sides), the tab bar (bottom and sides), body sides and sheets; tap targets are at least 44px; body text 17px.
 
 ## Icon
 

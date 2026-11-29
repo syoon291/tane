@@ -4,13 +4,14 @@
 // also carry "Claude's take", collapsed: a third voice in its own --claude
 // style, apart from both the videos and the owner. Discussions (tensions
 // Claude sees between ideas) have a list and a page of their own. Each function returns the
-// HTML for #view; every screen starts with a breadcrumb and one h2 that the
-// app focuses after navigation. No DOM access here, so it renders under `node --test`.
+// HTML for #view; every screen starts with one h2 (the large title) that the
+// app focuses after navigation, then a breadcrumb. The back control lives in
+// the navigation bar (nav.js, app.js). No DOM access here, so it renders under `node --test`.
 import { esc } from "./ui.js";
 import { hrefFor } from "./router.js";
 import { plural } from "./library.js";
 import { yourNotes } from "./mine-view.js";
-import { mapBar, mapSection, backFor } from "./map-view.js";
+import { mapBar, mapSection } from "./map-view.js";
 
 // mine (optional): the owner's content (app.js mineApi). Without it the pages
 // show no "Your notes" section (and no note buttons).
@@ -73,8 +74,8 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null } = {}) {
     </a></li>`;
   }).join("");
   return `
-    ${crumbs([{ label: "Areas" }])}
     ${heading("Areas")}
+    ${crumbs([{ label: "Areas" }])}
     <p class="sub">${plural(t.areas, "area")} · ${plural(t.themes, "theme")} · ${plural(t.ideas, "idea")} from ${plural(t.videos, "video")}</p>
     ${bar}
     ${map ?? (items ? `<ul class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
@@ -98,9 +99,9 @@ export function areaPage(ix, areaId, mine, { bar = "", map = null } = {}) {
     </a></li>`;
   }).join("");
   return `
-    ${crumbs([AREAS, { label: a.name }])}
     <p class="eyebrow">Area</p>
     ${heading(a.name)}
+    ${crumbs([AREAS, { label: a.name }])}
     ${a.summary ? `<p class="sub">${esc(a.summary)}</p>` : ""}
     ${bar}
     ${map ?? `<h3 id="themes-h">Themes</h3>
@@ -118,9 +119,9 @@ export function themePage(ix, themeId, mine, { bar = "", map = null } = {}) {
       <span class="row-meta">from ${plural(ix.ideaCount(i.id), "video")}</span>
     </a></li>`).join("");
   return `
-    ${crumbs([AREAS, { label: a.name, href: hrefFor("area", a.id) }, { label: t.name }])}
     <p class="eyebrow">Theme</p>
     ${heading(t.name)}
+    ${crumbs([AREAS, { label: a.name, href: hrefFor("area", a.id) }, { label: t.name }])}
     ${t.summary ? `<p class="sub">${esc(t.summary)}</p>` : ""}
     ${bar}
     ${map ?? `<h3 id="ideas-h">Ideas</h3>
@@ -185,9 +186,9 @@ export function ideaPage(ix, ideaId, mine) {
       </ul>
     </section>` : "";
   return `
-    ${crumbs([...trail, { label: shorten(i.claim) }])}
     <p class="eyebrow">Idea${retired ? ` <span class="badge">retired</span>` : ""}</p>
     ${heading(i.claim, "claim")}
+    ${crumbs([...trail, { label: shorten(i.claim) }])}
     ${retired ? `<p class="hint">This idea is no longer in the library's lists. It stays here so anything that points to it still opens.</p>` : ""}
     ${i.detail ? `<p class="detail">${esc(i.detail)}</p>` : ""}
     <p class="row-meta">from ${plural(videos.length, "video")}</p>
@@ -214,9 +215,9 @@ export function discussionsPage(ix) {
       <span class="row-meta">between ${plural(d.sides.length, "idea")}</span>
     </a></li>`).join("");
   return `
-    ${crumbs([AREAS, { label: "Discussions" }])}
     <p class="eyebrow">${claudeLabel("discussions")}</p>
     ${heading("Discussions")}
+    ${crumbs([AREAS, { label: "Discussions" }])}
     <p class="sub">Places where ideas from your videos pull against each other, as Claude sees them. Open one to see both sides and reply.</p>
     ${items ? `<ul class="rows">${items}</ul>` : `<p class="card empty">No discussions in this library yet.</p>`}`;
 }
@@ -233,9 +234,9 @@ export function discussionPage(ix, id, mine) {
     </a></li>`;
   }).join("");
   return `
-    ${crumbs([AREAS, DISCUSSIONS, { label: shorten(d.title) }])}
     <p class="eyebrow">${claudeLabel("discussion")}</p>
     ${heading(d.title, "claude-heading")}
+    ${crumbs([AREAS, DISCUSSIONS, { label: shorten(d.title) }])}
     <div class="source">
       <h3 id="sides-h">${d.sides.length === 2 ? "The two sides" : "The sides"}, from the videos</h3>
       <ul class="rows" aria-labelledby="sides-h">${sides}</ul>
@@ -253,8 +254,8 @@ export function discussionPage(ix, id, mine) {
 
 export function notFound(message) {
   return `
-    ${crumbs([AREAS, { label: "Not found" }])}
     ${heading("Not found")}
+    ${crumbs([AREAS, { label: "Not found" }])}
     <p class="sub">${esc(message)} The library may have changed since this link was made.</p>
     <p><a class="btn ghost" href="${hrefFor()}">Back to Areas</a></p>`;
 }
@@ -274,7 +275,7 @@ export function renderExplore(route, ix, sourceLine, mine, mapState = null) {
   const opts = (level, id, name) => {
     if (!mapState) return {};
     const view = mapState.view === "list" ? "list" : "map";
-    return { bar: mapBar(view, backFor(level, id, ix)), map: view === "map" ? mapSection(level, id, ix, mine, mapState, name) : null };
+    return { bar: mapBar(view), map: view === "map" ? mapSection(level, id, ix, mine, mapState, name) : null };
   };
   if (route.level === "area") { const a = ix.area(route.id); return areaPage(ix, route.id, mine, a ? opts("area", a.id, a.name) : {}); }
   if (route.level === "theme") { const t = ix.theme(route.id); return themePage(ix, route.id, mine, t ? opts("theme", t.id, t.name) : {}); }

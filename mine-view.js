@@ -6,8 +6,23 @@
 import { esc, day } from "./ui.js";
 import { resolveLink, searchMine, sortNewest, KIND_LABEL, youLabel, mineHref, replyLink, isReply, isTakeType } from "./notes.js";
 import { plural } from "./library.js";
+import { NOTES_FOLD, firstLine } from "./collapse.js";
 
-// mine: { notes, ideas, idea(id), note(id), about(type, id) } (app.js mineApi).
+// mine: { notes, ideas, idea(id), note(id), about(type, id), folds? } (app.js
+// mineApi). folds (optional): the Set of collapsed keys (collapse.js).
+const isFolded = (mine, key) => !!mine?.folds?.has(key);
+
+// The head of one of the owner's entries: a real button (aria-expanded) that
+// collapses the entry to its "You · <date>" line and the first line of its
+// words. The summary shows only while collapsed (styles.css).
+function foldHead(key, label, summary, folded, what, badge = "") {
+  return `<button class="fold-head" type="button" data-act="fold" data-id="${esc(key)}" aria-expanded="${!folded}" aria-controls="fold-${esc(key)}">
+      <span class="you">${badge}${esc(label)}<span class="visually-hidden">, ${what}</span></span>
+      <span class="fold-sum">${esc(summary)}</span>
+      <span class="fold-chev" aria-hidden="true"></span>
+    </button>`;
+}
+const foldBody = (key, folded, html) => `<div class="fold-body" id="fold-${esc(key)}"${folded ? " hidden" : ""}>${html}</div>`;
 
 const heading = (text, cls = "") => `<h2 class="page-title ${cls}" tabindex="-1" data-focus>${esc(text)}</h2>`;
 
@@ -39,25 +54,28 @@ function hereLine(rec, here) {
 
 export function noteCard(n, ix, mine, here = null) {
   const idea = n.ideaId ? mine.idea(n.ideaId) : null;
-  return `<li class="mine-card note">
-    <p class="you">${esc(youLabel(n.createdAt, day))}${n.editedAt && day(n.editedAt) !== day(n.createdAt) ? ` · edited ${esc(day(n.editedAt))}` : ""}</p>
-    ${replyLine(n, ix, mine)}
+  const folded = isFolded(mine, n.id);
+  const label = `${youLabel(n.createdAt, day)}${n.editedAt && day(n.editedAt) !== day(n.createdAt) ? ` · edited ${day(n.editedAt)}` : ""}`;
+  return `<li class="mine-card note${folded ? " folded" : ""}">
+    ${foldHead(n.id, label, firstLine(n.text), folded, "note")}
+    ${foldBody(n.id, folded, `${replyLine(n, ix, mine)}
     ${hereLine(n, here)}
     <p class="mine-text">${esc(n.text)}</p>
     ${linkList(n, ix, mine, here)}
     ${!here && (!n.links || !n.links.length) ? `<p class="hint">A free-standing thought, not linked to anything.</p>` : ""}
     ${idea ? `<p class="made-into">Made into <a href="${esc(mineHref(idea.id))}">your idea</a></p>` : ""}
-    <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> this note</span></button>
+    <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> this note</span></button>`)}
   </li>`;
 }
 
 export function ideaCard(m, ix, mine, here = null) {
-  return `<li class="mine-card idea">
-    <p class="you"><span class="mine-badge">Your idea</span> ${esc(youLabel(m.createdAt, day))}</p>
-    ${replyLine(m, ix, mine)}
+  const folded = isFolded(mine, m.id);
+  return `<li class="mine-card idea${folded ? " folded" : ""}">
+    ${foldHead(m.id, youLabel(m.createdAt, day), firstLine(m.text), folded, "idea", `<span class="mine-badge">Your idea</span> `)}
+    ${foldBody(m.id, folded, `${replyLine(m, ix, mine)}
     ${hereLine(m, here)}
     <a class="mine-idea-title" href="${esc(mineHref(m.id))}">${esc(m.text)}</a>
-    ${linkList(m, ix, mine, here)}
+    ${linkList(m, ix, mine, here)}`)}
   </li>`;
 }
 
@@ -68,10 +86,15 @@ export function yourNotes(type, id, ix, mine, { always = false } = {}) {
   if (!always && !notes.length && !ideas.length) return "";
   const here = { type, id };
   const list = [...ideas.map((m) => ideaCard(m, ix, mine, here)), ...notes.map((n) => noteCard(n, ix, mine, here))].join("");
-  return `<section class="mine-section" aria-labelledby="mine-h">
-      <h3 id="mine-h">Your notes</h3>
-      ${list ? `<ul class="mine-list">${list}</ul>` : `<p>Nothing yet. What you write here stays yours, apart from what the videos say.</p>`}
-      <button class="btn mine-btn" type="button" data-act="note" data-type="${esc(type)}" data-id="${esc(id)}">Write a note</button>
+  const count = notes.length + ideas.length;
+  // The whole section collapses to "Your notes (N)"; one choice for every page.
+  const shut = isFolded(mine, NOTES_FOLD);
+  return `<section class="mine-section${shut ? " folded" : ""}" aria-labelledby="mine-h">
+      <h3 id="mine-h"><button class="fold-title" type="button" data-act="fold" data-id="${NOTES_FOLD}" aria-expanded="${!shut}" aria-controls="mine-body"><span>Your notes${count ? ` <span class="count">(${count})</span>` : ""}</span><span class="fold-chev" aria-hidden="true"></span></button></h3>
+      <div class="fold-body" id="mine-body"${shut ? " hidden" : ""}>
+        ${list ? `<ul class="mine-list">${list}</ul>` : `<p>Nothing yet. What you write here stays yours, apart from what the videos say.</p>`}
+        <button class="btn mine-btn" type="button" data-act="note" data-type="${esc(type)}" data-id="${esc(id)}">Write a note</button>
+      </div>
     </section>`;
 }
 
@@ -103,6 +126,7 @@ export function minePage(ix, mine, { query = "", syncLine = "", filter = "all" }
     <p class="sub">Your own notes and ideas, newest first, kept apart from what the videos say.${total ? ` ${esc(plural(mine.ideas.length, "idea"))} · ${esc(plural(mine.notes.length, "note"))}.` : ""}</p>
     ${total ? `<div class="search"><label for="mine-q" class="visually-hidden">Search what you wrote</label><input id="mine-q" type="search" placeholder="Search what you wrote" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filters}
+    ${total ? `<div class="fold-all"><button class="link-btn" type="button" data-act="fold-all" data-id="collapse">Collapse all</button><button class="link-btn" type="button" data-act="fold-all" data-id="expand">Expand all</button></div>` : ""}
     <div id="mine-results" aria-live="polite">${mineResults(ix, mine, query, filter)}</div>
     ${syncLine ? `<p class="hint sync-line">${syncLine}</p>` : ""}
     <section class="block export" aria-labelledby="export-h">
@@ -119,16 +143,16 @@ export function myIdeaPage(id, ix, mine) {
   const m = mine.idea(id);
   const crumbs = (label) => `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#mine">Mine</a></li><li><span aria-current="page">${esc(label)}</span></li></ol></nav>`;
   if (!m) {
-    return `${crumbs("Not found")}${heading("Not found")}<p class="sub">That idea of yours is not on this device. It may have been deleted.</p><p><a class="btn ghost" href="#mine">Back to Mine</a></p>`;
+    return `${heading("Not found")}${crumbs("Not found")}<p class="sub">That idea of yours is not on this device. It may have been deleted.</p><p><a class="btn ghost" href="#mine">Back to Mine</a></p>`;
   }
   const from = m.fromNote ? mine.note(m.fromNote) : null;
   const about = mine.about("myIdea", m.id);
   const short = m.text.length > 40 ? `${m.text.slice(0, 39).trimEnd()}…` : m.text;
   return `
-    ${crumbs(short)}
     <div class="mine-page">
       <p class="you"><span class="mine-badge">Your idea</span> ${esc(youLabel(m.createdAt, day))}</p>
       ${heading(m.text, "mine-title")}
+      ${crumbs(short)}
       ${linkList(m, ix, mine) ? `<h3>Grew from</h3>${linkList(m, ix, mine)}` : `<p class="hint">Not linked to anything yet.</p>`}
       ${from ? `<h3>From your note</h3><ul class="mine-list">${noteCard(from, ix, mine)}</ul>` : m.fromNote ? `<p class="hint">It came from a note you since deleted.</p>` : ""}
       ${about.notes.length || about.ideas.length ? `<h3>Building on it</h3><ul class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...about.notes.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}

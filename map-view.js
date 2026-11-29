@@ -5,16 +5,15 @@
 // above it switches to the plain list of the same level. Returns HTML strings
 // only (no DOM), so it renders under `node --test`.
 import { esc } from "./ui.js";
-import { hrefFor } from "./router.js";
 import { SHOW, MAP_WIDTH, foldersOf, mapModel, layout, wrapLines } from "./map-model.js";
 
 const KIND_TITLE = { supports: "Supports", contradicts: "Contradicts", extends: "Builds on" };
 
-// The view toggle and a Back link (one level up), above every map level.
-export function mapBar(view, back = null) {
+// The Map | List toggle (an iOS segmented control) above every map level.
+// The back control lives in the navigation bar (nav.js).
+export function mapBar(view) {
   const btn = (v, label) => `<button class="seg-btn" type="button" data-act="map-view" data-id="${v}" aria-pressed="${view === v}">${label}</button>`;
   return `<div class="map-bar">
-    ${back ? `<a class="back-link" href="${esc(back.href)}"><span aria-hidden="true">‹ </span>Back<span class="visually-hidden"> to ${esc(back.label)}</span></a>` : "<span></span>"}
     <div class="seg" role="group" aria-label="Show as">${btn("map", "Map")}${btn("list", "List")}</div>
   </div>`;
 }
@@ -101,11 +100,4 @@ export function mapSection(level, id, ix, mine, filter = {}, name = "areas") {
       </svg>
     </div>
     ${legend(model)}`;
-}
-
-// Back one level from an Explore map level, or null on the areas.
-export function backFor(level, id, ix) {
-  if (level === "area") return { href: hrefFor(), label: "Areas" };
-  if (level === "theme") { const t = ix.theme(id); const a = t && ix.area(t.areaId); return a ? { href: hrefFor("area", a.id), label: a.name } : { href: hrefFor(), label: "Areas" }; }
-  return null;
 }
