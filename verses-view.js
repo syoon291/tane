@@ -111,7 +111,7 @@ function memorizeCard(mine) {
 
 function verseRow(ix, v) {
   const ties = v.targets.map((t) => resolveTarget(ix, t.type, t.id)).filter((r) => !r.missing);
-  const meta = [ties.length ? `Ties ${ties.length}: ${ties.slice(0, 2).map((r) => short(r.title, 30)).join(", ")}${ties.length > 2 ? "…" : ""}` : "Not tied to anything", v.kept ? "Yours" : "", v.card ? "Memorizing" : ""].filter(Boolean).join(" · ");
+  const meta = [ties.length ? `Ties ${ties.length}: ${ties.slice(0, 2).map((r) => short(r.title, 30)).join(", ")}${ties.length > 2 ? ` and ${ties.length - 2} more` : ""}` : "Not tied to anything", v.kept ? "Yours" : "", v.card ? "Memorizing" : ""].filter(Boolean).join(" · ");
   return `<li><a class="row" href="${esc(verseHref(v.key))}">
     <span class="row-title">${esc(v.reference)}${v.shared ? ` <span class="shared-badge">Shared</span>` : ""}</span>
     ${v.text ? `<span class="row-sum verse-snip">${esc(short(v.text, 110))}</span>` : ""}

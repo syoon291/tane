@@ -46,7 +46,10 @@ async function save() {
   const msg = `Added ${out.record.reference}.`;
   announce(msg);
   app.toast(msg);
+  const back = item;
   close();
+  // Back to the button that opened the sheet.
+  document.querySelector(`[data-act="verse-add"][data-type="${CSS.escape(back.type)}"][data-id="${CSS.escape(back.id)}"]`)?.focus({ preventScroll: true });
 }
 
 export function openVerseSheet(it) {

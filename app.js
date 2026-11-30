@@ -393,8 +393,11 @@ async function verseTie(el) {
   const { key, ref, type, id, choice } = el.dataset;
   await mine.setTie(key, ref, type, id, choice || null);
   announce(choice === "kept" ? `Kept ${ref}.` : choice === "rejected" ? `Set aside ${ref}.` : `Undone: ${ref}.`);
-  // The verse may have moved to another list: keep focus near it.
-  (view.querySelector(`[data-act="verse-tie"][data-key="${CSS.escape(key)}"][data-id="${CSS.escape(id)}"]`) ?? view.querySelector(".verses-take summary") ?? view.querySelector("[data-focus]"))?.focus({ preventScroll: true });
+  // The verse may have moved to another list (a set-aside one into a closed
+  // fold): keep focus on its button when it shows, else on the section.
+  const shown = (el) => el && !el.closest("details:not([open])");
+  const same = [...view.querySelectorAll(`[data-act="verse-tie"][data-key="${CSS.escape(key)}"][data-id="${CSS.escape(id)}"]`)].find(shown);
+  (same ?? view.querySelector(".verse-aside summary") ?? view.querySelector(".verses-take summary") ?? view.querySelector("[data-focus]"))?.focus({ preventScroll: true });
 }
 
 async function verseCard(el) {
