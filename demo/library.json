@@ -950,5 +950,92 @@
       ]
     }
   ],
-  "verses_notice": "Demo verses: real references with made-up placeholder words, not Bible text. Tap NIV to read each verse on Bible Gateway."
+  "verses_notice": "Demo verses: real references with made-up placeholder words, not Bible text. Tap NIV to read each verse on Bible Gateway.",
+  "sounds": [
+    {
+      "target": "area-a1c3e5",
+      "tracks": [
+        {
+          "track": "Paper Lanterns",
+          "artist": "The Quiet Demos",
+          "count": 4
+        },
+        {
+          "track": "Slow Clock",
+          "artist": "Mira Fieldnote",
+          "count": 3
+        },
+        {
+          "track": "Window Seat",
+          "artist": "",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "target": "area-b2d4f6",
+      "tracks": [
+        {
+          "track": "New Leaf Again",
+          "artist": "Harbor & Pine",
+          "count": 3
+        },
+        {
+          "track": "Small Rooms",
+          "artist": "The Quiet Demos",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "target": "theme-1a2b3c",
+      "tracks": [
+        {
+          "track": "Paper Lanterns",
+          "artist": "The Quiet Demos",
+          "count": 3
+        },
+        {
+          "track": "Less of Everything",
+          "artist": "Juniper Tape",
+          "count": 2
+        },
+        {
+          "track": "Low Tide Morning",
+          "artist": "Mira Fieldnote",
+          "count": 2
+        },
+        {
+          "track": "Hum (demo mix)",
+          "artist": "",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "target": "theme-2b3c4d",
+      "tracks": [
+        {
+          "track": "Waiting Room Waltz",
+          "artist": "Juniper Tape",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "target": "theme-5e6f7a",
+      "tracks": [
+        {
+          "track": "Say It Twice",
+          "artist": "Harbor & Pine",
+          "count": 2
+        },
+        {
+          "track": "Porch Light",
+          "artist": "The Quiet Demos",
+          "count": 1
+        }
+      ]
+    }
+  ]
 }

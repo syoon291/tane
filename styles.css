@@ -714,3 +714,65 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .switch[aria-checked="true"] .switch-knob { transform: translateX(20px); }
 .switch::after { content: ""; position: absolute; inset: -7px -2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
+
+/* ---------- music (wave 6) ---------- */
+/* The Music section: a <details> like Verses. The ambiance and the owner's
+   songs are theirs (--mine); the sounds from the videos are source (plain). */
+.music-mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--mine); stroke-width: 1.8; stroke-linejoin: round; vertical-align: -3px; margin-right: 6px; }
+.music-take { margin: 16px 0 8px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--mine); border-radius: var(--radius); }
+.music-take summary { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; border-radius: 10px; font-weight: 600; }
+.music-take summary::-webkit-details-marker { display: none; }
+.music-take summary::after { content: ""; flex: none; margin-left: 8px; width: 10px; height: 10px; border: solid var(--mine); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.music-take[open] summary::after { transform: rotate(-135deg); }
+.music-title { flex: 1; }
+.music-meta { color: var(--mine); font-size: 13px; font-weight: 600; }
+.music-body { padding: 0 14px 14px; }
+.music-body h4 { margin: 14px 0 6px; font: 650 13px/1.4 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.music-body h4 .row-meta, .music-body h4 .count { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.music-body .hint { margin: 0 0 8px; font-size: 14px; }
+.music-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.amb-card { padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.amb-card.mine-amb { background: var(--mine-soft); border: 1px solid var(--mine); border-left-width: 4px; }
+.amb-card.amb-inherited { border-left: 4px solid var(--mine); border-style: dashed; }
+.amb-name { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.amb-from { margin: 0; font-size: 15px; }
+.amb-from a { display: inline-block; padding: 10px 0; color: var(--mine); font-weight: 600; text-underline-offset: 3px; }
+.music-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--accent); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.mark-btn.music-link { color: var(--mine); }
+.btn.mine-ghost { color: var(--mine); }
+.btn.music-set { margin-top: 8px; }
+.sound-list { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--accent); display: grid; gap: 0; }
+.sound-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 2px 0; }
+.sound-name { flex: 1 1 60%; font: 17px/1.4 var(--serif); overflow-wrap: anywhere; }
+.sound-link { margin-left: auto; }
+.songs-part { margin-top: 4px; }
+.song-list { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 10px; counter-reset: song; }
+.song-card { position: relative; padding: 8px 12px 8px 40px; border-radius: 10px; background: var(--mine-soft); border: 1px solid var(--mine); counter-increment: song; }
+.song-card::before { content: counter(song); position: absolute; left: 12px; top: 9px; color: var(--mine); font-weight: 700; }
+.song-name { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.song-note { margin: 2px 0 0; font: italic 16px/1.45 var(--serif); overflow-wrap: anywhere; }
+.today-amb { margin-top: 8px; color: var(--mine); }
+.music-mine .row-title { overflow-wrap: anywhere; }
+
+/* The player dock: above the tab bar, outside #view; the page and the "+"
+   button move up while it shows, so nothing hides behind it. */
+:root { --dock-h: 138px; }
+.player {
+  position: fixed; z-index: 6; left: 0; right: 0;
+  bottom: calc(51px + env(safe-area-inset-bottom));
+  padding: 0 max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bar) 92%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: .5px solid var(--line);
+}
+.player[hidden] { display: none; }
+.player-head, .player-slot { max-width: 600px; margin: 0 auto; }
+.player-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.player-label { flex: 1; margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-close { flex: none; background: transparent; color: var(--muted); }
+.player-frame { display: block; width: 100%; height: 80px; border: 0; border-radius: 12px; }
+body.has-player main { padding-bottom: calc(150px + var(--dock-h) + env(safe-area-inset-bottom)); }
+body.has-player .fab { bottom: calc(66px + var(--dock-h) + env(safe-area-inset-bottom)); }
+body.has-player .toast { bottom: calc(134px + var(--dock-h) + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { .music-take summary::after { transition: none; } }

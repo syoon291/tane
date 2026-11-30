@@ -22,6 +22,10 @@
 // Verses (verses.js, memorize.js): the owner's choice on a verse per item,
 // their own verses and words, and memorization cards, written like notes. A
 // review's grade is a write too (it syncs a few seconds later).
+//
+// Music (music.js): the owner's ambiance per area, theme or idea and their
+// own songs for each, written like notes. Playing a song from tane counts a
+// play (a write; it syncs a few seconds later).
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
@@ -31,18 +35,19 @@ import { markId, markRecord, visitRecord, RESOLVERS } from "./progress.js";
 import { newCollection, nameTaken, cleanName, memberId, memberRecord, sortCollections, collectionsOf, membersOf } from "./collections.js";
 import { newVerse, cleanText, tieId, tieRecord } from "./verses.js";
 import { newCard, grade } from "./memorize.js";
+import { ambianceRecord, ambianceId, newSong, playedSong } from "./music.js";
 
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
 export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
-  const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [], myVerses: [], ties: [], cards: [] };
+  const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [], myVerses: [], ties: [], cards: [], ambiances: [], songs: [] };
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members, data.myVerses, data.ties, data.cards] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems"), getAll("myVerses"), getAll("verseTies"), getAll("verseCards")]);
+    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members, data.myVerses, data.ties, data.cards, data.ambiances, data.songs] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems"), getAll("myVerses"), getAll("verseTies"), getAll("verseCards"), getAll("ambiances"), getAll("songs")]);
     status.syncedAt = await getDevice("notesSyncedAt", null);
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
@@ -74,12 +79,15 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       verseData: { myVerses: data.myVerses, ties: data.ties, cards: data.cards },
       cards: data.cards,
       card: (key) => data.cards.find((c) => c.id === key) ?? null,
+      // Music: the owner's records (music.js ambianceFor / songsFor read them).
+      ambiances: data.ambiances,
+      songs: data.songs,
     };
   }
 
   // Memory writes for the demo, stamped like db.js does.
   function memWrite(writes, dels, at) {
-    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members, myVerses: data.myVerses, verseTies: data.ties, verseCards: data.cards })[store];
+    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members, myVerses: data.myVerses, verseTies: data.ties, verseCards: data.cards, ambiances: data.ambiances, songs: data.songs })[store];
     for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
     for (const { store, record } of writes) {
       const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
@@ -214,6 +222,42 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     return c ? write([{ store: "verseCards", record: grade(c, got) }]) : Promise.resolve();
   }
 
+  // ---------- music ----------
+
+  // The owner's ambiance for an item (a Spotify link). { record } or { error }.
+  async function setAmbiance(type, id, link, label = "") {
+    const made = ambianceRecord(type, id, link, label);
+    if (made.error) return made;
+    await write([{ store: "ambiances", record: made.record }]);
+    return made;
+  }
+
+  function removeAmbiance(type, id) {
+    const key = ambianceId(type, id);
+    return data.ambiances.some((a) => a.id === key) ? write([], [{ store: "ambiances", key }]) : Promise.resolve();
+  }
+
+  // A song of the owner's for an item. The same song again keeps its plays
+  // and takes the new name and note. { record, again? } or { error }.
+  async function addSong(type, id, input, name = "", note = "") {
+    const made = newSong(type, id, input, name, note);
+    if (made.error) return made;
+    const had = data.songs.find((x) => x.id === made.record.id);
+    const record = had ? { ...had, text: name.trim() || !had.kind ? made.record.text : had.text, ...(made.record.note ? { note: made.record.note } : {}) } : made.record;
+    await write([{ store: "songs", record }]);
+    return { record, again: !!had };
+  }
+
+  function removeSong(key) {
+    return data.songs.some((x) => x.id === key) ? write([], [{ store: "songs", key }]) : Promise.resolve();
+  }
+
+  // Played from tane: one more play (the ranking).
+  function playSong(key) {
+    const had = data.songs.find((x) => x.id === key);
+    return had ? write([{ store: "songs", record: playedSong(had) }]) : Promise.resolve();
+  }
+
   // Covered and priority, set by hand: saved and synced like a note.
   function setMark(kind, id, change) {
     const prev = data.marks.find((m) => m.id === markId(kind, id)) ?? null;
@@ -328,5 +372,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setTie, saveVerse, setVerseWords, deleteVerse, setCard, gradeCard, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setTie, saveVerse, setVerseWords, deleteVerse, setCard, gradeCard, setAmbiance, removeAmbiance, addSong, removeSong, playSong, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
 }

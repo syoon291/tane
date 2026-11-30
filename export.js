@@ -10,6 +10,7 @@
 import { resolveLink, sortNewest, KIND_LABEL, replyLink } from "./notes.js";
 import { sortCollections, membersOf, resolveMember } from "./collections.js";
 import { allVerses, resolveTarget } from "./verses.js";
+import { musicTargets, openUrl, ambianceLabel } from "./music.js";
 
 export const EXPORT_ID = "tane-export";
 export const EXPORT_VERSION = 1;
@@ -48,7 +49,17 @@ function versesOut(stores, ix) {
   }));
 }
 
-// stores: { notes, myIdeas, collections?, collectionItems?, myVerses?, verseTies?, verseCards? } from the owner's
+// The owner's music: each area, theme or idea with an ambiance or songs, by
+// name, the songs in their ranked order (most played first).
+function musicOut(stores, ix) {
+  return musicTargets(ix, { ambiances: stores?.ambiances ?? [], songs: stores?.songs ?? [] }).map((t) => ({
+    type: t.type, id: t.id, text: t.missing ? null : t.name,
+    ambiance: t.ambiance ? { label: ambianceLabel(t.ambiance), kind: t.ambiance.kind, url: openUrl(t.ambiance), setAt: t.ambiance.setAt ?? null } : null,
+    songs: t.songs.map((s) => ({ text: s.text, note: s.note || null, plays: s.plays ?? 0, url: s.kind ? openUrl(s) : null, addedAt: s.addedAt ?? null, lastPlayedAt: s.lastPlayedAt ?? null })),
+  }));
+}
+
+// stores: { notes, myIdeas, collections?, collectionItems?, myVerses?, verseTies?, verseCards?, ambiances?, songs? } from the owner's
 // store. ix: the library index or null. Each collection lists what is in it
 // (with the current text of each item); each note and own idea names the
 // collections it is in.
@@ -76,6 +87,7 @@ export function buildExport(stores, ix, now = new Date()) {
       items: membersOf(members, c.id).map((m) => { const r = resolveMember(m, ix, mine); return { type: m.type, id: m.itemId, source: ["idea", "video", "quote"].includes(m.type), text: r.missing ? null : r.title, missing: r.missing }; }),
     })),
     verses: versesOut(stores, ix),
+    music: musicOut(stores, ix),
     myIdeas: sortNewest(myIdeas).map((m) => ({ id: m.id, text: m.text, createdAt: m.createdAt, editedAt: m.editedAt ?? null, fromNote: m.fromNote ?? null, links: linksOut(m, ix, mine), replyTo: replyOut(m, ix), collections: inCols("myIdea", m.id) })),
     notes: sortNewest(stores?.notes ?? []).map((n) => ({
       id: n.id, text: n.text, createdAt: n.createdAt, editedAt: n.editedAt ?? null,
@@ -131,6 +143,15 @@ export function toMarkdown(exp) {
       if (v.words) out.push(`> ${md(v.words)}`, "");
       if (v.ties.length) out.push(...v.ties.map((t) => `- ${t.choice === "rejected" ? "Set aside for" : t.choice === "added" ? "Added to" : "Kept for"} ${t.type} \`${t.id}\`${t.text ? `: "${oneLine(t.text)}"` : " (no longer there)"}`), "");
       if (v.memorizing) out.push(`Memorizing: ${v.memorizing.reviews} reviews, next ${v.memorizing.due}`, "");
+    }
+  }
+  const music = exp.music ?? [];
+  if (music.length) {
+    out.push("## My music", "");
+    for (const m of music) {
+      out.push(`### ${m.type} \`${m.id}\`${m.text ? `: "${oneLine(m.text)}"` : " (no longer there)"}`, "");
+      if (m.ambiance) out.push(`Ambiance: ${oneLine(m.ambiance.label)} (Spotify ${m.ambiance.kind}) ${m.ambiance.url}`, "");
+      if (m.songs.length) out.push("Your songs, most played first:", ...m.songs.map((s, i) => `${i + 1}. ${oneLine(s.text)}${s.url ? ` ${s.url}` : ""} · played ${s.plays} ${s.plays === 1 ? "time" : "times"}${s.note ? ` · "${oneLine(s.note)}"` : ""}`), "");
     }
   }
   out.push("## My own ideas", "");

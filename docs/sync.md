@@ -48,4 +48,4 @@ The owner's notes, own ideas, marks, visits, collections and tombstones go to `a
 
 ## Content Security Policy
 
-`index.html` sets `default-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`. `npm run check` enforces the exact `script-src` and `connect-src`, no inline scripts, handlers or style attributes, and that only `sync.js` names the GitHub API.
+`index.html` sets `default-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com; frame-src https://open.spotify.com; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`. The one frame is Spotify's embed player (the music dock, [music.md](music.md#the-player-playerjs)), made only when the owner taps Play. `npm run check` enforces the exact `script-src`, `connect-src` and `frame-src`, no inline scripts, handlers or style attributes, and that only `sync.js` names the GitHub API.

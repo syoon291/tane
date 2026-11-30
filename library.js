@@ -17,6 +17,8 @@
 //   discussions  [{ id, title, sides: [idea ids], take, question }]
 //   verses  [{ id, reference, text, text_source: "model", targets: [{ target, why }] }]
 //   verses_notice  the NIV copyright notice, shown wherever verses appear
+//   sounds  [{ target, tracks: [{ track, artist, count }] }]  the songs most used
+//           in the videos behind an area or theme (up to 5, most used first)
 // perspectives and discussions are Claude's take (written ahead of time on the
 // computer, never in the app): a third voice, read-only like the rest. verses
 // are suggestions from the same export (verses.js has the owner's side).
@@ -67,7 +69,7 @@ export function parseLibrary(input) {
   for (const k of ["areas", "themes", "ideas", "videos"]) {
     if (!Array.isArray(data[k])) return { ok: false, error: `The library file has no "${k}" list.` };
   }
-  for (const k of ["links", "threads", "core", "perspectives", "discussions", "verses"]) {
+  for (const k of ["links", "threads", "core", "perspectives", "discussions", "verses", "sounds"]) {
     if (data[k] !== undefined && !Array.isArray(data[k])) return { ok: false, error: `The library file's "${k}" is not a list.` };
   }
 
@@ -115,6 +117,15 @@ export function parseLibrary(input) {
       return { id: id(v.id) || `verse-${refKey(reference)}`, reference, text: str(v.text), textSource: str(v.text_source) || "model", targets };
     }, c),
     versesNotice: str(data.verses_notice),
+    // Sounds: a target and its named tracks (up to 5, in order); a track
+    // without a name or a whole count of videos is dropped, and so is a target
+    // left with none.
+    sounds: cleanList(data.sounds, (x) => {
+      const tracks = (Array.isArray(x.tracks) ? x.tracks : []).filter(isObj)
+        .map((t) => ({ track: str(t.track), artist: str(t.artist), count: Number.isInteger(t.count) && t.count > 0 ? t.count : 0 }))
+        .filter((t) => t.track && t.count).slice(0, 5);
+      return id(x.target) && tracks.length ? { target: id(x.target), tracks } : null;
+    }, c),
   };
   return { ok: true, library, skipped: c.skipped };
 }
@@ -212,6 +223,13 @@ export function buildIndex(library) {
   const versesByTarget = new Map();
   for (const v of verses) for (const t of v.targets) push(versesByTarget, t.target, { verse: v, why: t.why });
 
+  // Sounds: one list per area or theme (the first wins); others are dropped.
+  const soundsByTarget = new Map();
+  for (const x of library.sounds ?? []) {
+    const type = typeOf(x.target);
+    if ((type === "area" || type === "theme") && !soundsByTarget.has(x.target)) soundsByTarget.set(x.target, x.tracks);
+  }
+
   return {
     generatedAt: library.generatedAt,
     areas,
@@ -238,6 +256,7 @@ export function buildIndex(library) {
     verseByKey: (key) => verseByKey.get(key) ?? null,
     versesOf: (targetId) => versesByTarget.get(targetId) ?? [],
     versesNotice: library.versesNotice ?? "",
+    soundsOf: (targetId) => soundsByTarget.get(targetId) ?? [],
     // The saved-video folder a theme came from (for later filters).
     folderOf: (themeId) => theme.get(themeId)?.folder || "",
     ideaCount: (ideaId) => idea.get(ideaId)?.videoIds.length ?? 0,
