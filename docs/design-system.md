@@ -49,6 +49,10 @@ Large title 34 bold (`h2.page-title`; an idea's claim 26 serif), title 22, headl
 
 Safe-area insets (`env(safe-area-inset-*)`) pad the navigation bar (top and sides), the tab bar (bottom and sides), body sides and sheets; tap targets are at least 44px; body text 17px.
 
+### Today
+
+The day's idea is a regular `.card` (source content). Its reason is a word chip (`.today-chip`): Priority 1 in the `--mine` fill (like the P badges), Go deeper in `--mine-soft` with a `--mine` outline, Not touched yet in the `--accent` fill, From your library in the quiet `--surface-2` fill; the word always says it. The claim is 22px serif; the quote uses `.quote`; an idea with no quote shows Claude's take in a `--claude-soft` box (`.today-take`). The question is 19px serif; the day's answers are the usual `--mine` note cards.
+
 ## Icon
 
 A cream seed with one leaf on the accent green (`icons/icon.svg`, rounded; the PNGs are full-bleed squares for iOS and maskable use). `scripts/icons.mjs` draws all of them from one set of shapes, with no dependencies; the header mark in `index.html` uses the same geometry.

@@ -26,7 +26,7 @@ A link whose target is gone (a video dropped by a re-export, an own idea deleted
 
 ## The "+" quick note (`note-sheet.js`)
 
-The round `--mine` "+" button (fixed above the tab bar, every screen) opens the note sheet linked to what is on screen (`contextFor`): an area, theme or idea page links to it (`about`); an own idea's page links to it (`builds on`); Areas and Mine start free-standing. Idea pages also have "+ Note" on each video and quote and "Write" beside each question (that note keeps `promptId` and shows the question).
+The round `--mine` "+" button (fixed above the tab bar, every screen) opens the note sheet linked to what is on screen (`contextFor`): an area, theme or idea page links to it (`about`); an own idea's page links to it (`builds on`); Today links to the day's idea (`about`, context screen `today`); Areas and Mine start free-standing. Idea pages also have "+ Note" on each video and quote and "Write" beside each question (that note keeps `promptId` and shows the question).
 
 In the sheet: the text, the links (each with a kind select and a remove button; none left = a free-standing thought), "+ Add a link" (search over areas, themes, active ideas and own ideas: `linkTargets`), Save, "Make this an idea" (saves the note and an own idea with its words and links, then opens the idea), and Delete (with `confirm()`). Closing with unsaved text asks first. One tap saves once.
 
@@ -52,4 +52,4 @@ Export Markdown / Export JSON on Mine: every note and own idea, newest first, wi
 
 ## Store and demo (`mine-store.js`)
 
-Loads `notes`, `myIdeas`, `marks` and `visits`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync (passing the visits resolver). `setMark` and `recordVisit` write progress records ([progress.md](progress.md#when-things-are-written)). In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.
+Loads `notes`, `myIdeas`, `marks`, `visits` and `days`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync (passing the visits and days resolvers). `setMark` and `recordVisit` write progress records ([progress.md](progress.md#when-things-are-written)); `saveDay` writes Today's pick quietly, like a visit ([today.md](today.md)). In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.

@@ -15,7 +15,7 @@ tane (種, "seed") is an installable, offline-capable web app (PWA) for a phone,
 
 Two kinds of content are always kept apart: **source** content (the library, read-only) and **mine** (what the owner writes: notes, own ideas, days; phase 2). They live in different stores, travel differently (the library never enters a backup; the owner's stores never come from the library) and look different (the `--mine` accent and the separate "Your notes" section).
 
-Built so far: the app shell, the store, linking to tane-data and loading the library, Explore as a drill-down list with breadcrumbs and idea pages, the made-up demo library, and JSON backup (phase 1); the "+" quick note on every screen, editing links, the Mine tab, own ideas, the export, and notes sync to tane-data `app/latest.json` (phase 2); the interactive map as Explore's main view, with filters and the list as a toggle (3); the iPhone (Apple HIG) look with a navigation bar and back control on every level, and collapsible entries (wave 1); progress and resume, with covered marks, priorities, a Continue card and a queue (wave 2). Next: Today (4). The product plan lives in the owner's knowledge hub, not here.
+Built so far: the app shell, the store, linking to tane-data and loading the library, Explore as a drill-down list with breadcrumbs and idea pages, the made-up demo library, and JSON backup (phase 1); the "+" quick note on every screen, editing links, the Mine tab, own ideas, the export, and notes sync to tane-data `app/latest.json` (phase 2); the interactive map as Explore's main view, with filters and the list as a toggle (3); the iPhone (Apple HIG) look with a navigation bar and back control on every level, and collapsible entries (wave 1); progress and resume, with covered marks, priorities, a Continue card and a queue (wave 2); Today, the daily idea and its rotation, where the app opens (wave 3). Next: collections (wave 4). The product plan lives in the owner's knowledge hub, not here.
 
 ## System Overview
 
@@ -24,6 +24,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 | Page shell | `index.html` | The iOS-style navigation bar (brand or back control, compact title, Data button), the demo bar, `<main id="view">`, the tab bar (Explore, Mine), the "+" button, the note sheet `<dialog>`, a toast, the polite live region `#announcer`, the Data sheet `<dialog>`, PWA meta tags, the Content Security Policy meta (see [sync.md](sync.md#content-security-policy)) |
 | App logic | `app.js`, `router.js`, `ui.js`, `nav.js` | Boot, library choice (demo or cached), hash routing, rendering, focus on navigation, the navigation bar's back control (`nav.js`: each screen's parent). See [frontend.md](frontend.md) |
 | Notes and Mine | `notes.js`, `mine-view.js`, `mine-store.js`, `note-sheet.js`, `export.js`, `collapse.js` | The owner's notes and own ideas: the "+" note sheet, the Mine tab, the export, the owner's store, collapsed entries remembered on the device. See [notes.md](notes.md) |
+| Today | `today.js`, `today-view.js` | The day's idea: the rotation (priority 1, untouched ideas by area, "go deeper"), the saved day record, the Today screen. See [today.md](today.md) |
 | Progress | `progress.js`, `progress-view.js` | Covered marks and priorities set by hand, visits kept by the app, the Continue card, Recent and most visited, the Mine queue, scroll positions (pure logic and HTML strings). See [progress.md](progress.md) |
 | Explore | `explore-view.js`, `map-view.js`, `map-model.js` | The drill-down screens (areas, area, theme, idea) as HTML strings; the zoomable map (SVG, its filters and force layout), with the list as a toggle. See [frontend.md](frontend.md#explore) |
 | Library | `library.js`, `demo/library.json` | Library schema check, normalization and the index (pure, unit-tested); the made-up demo library. See [library.md](library.md) |
@@ -40,6 +41,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 - [frontend.md](frontend.md) - shell, routing, Explore screens, accessibility
 - [library.md](library.md) - the library file format and the index
 - [notes.md](notes.md) - notes, own ideas, the "+" sheet, the Mine tab, the export
+- [today.md](today.md) - Today: the daily idea, its rotation and the day record
 - [progress.md](progress.md) - marks, priorities, visits, Continue, the queue, Priority first
 - [data-flow.md](data-flow.md) - stores, what travels where, backup
 - [sync.md](sync.md) - linking to tane-data, errors, CSP
