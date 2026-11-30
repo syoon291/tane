@@ -17,7 +17,7 @@ Wave 4: the owner's own folders. An idea, a video, a quote, an own idea or a not
 - Memberships are records of their own on purpose: adding one item on the phone and another on a second device both survive the merge, and a removal travels as a tombstone like any delete ([sync.md](sync.md#notes-sync)). A collection's rename is the ordinary newer-`editedAt` merge.
 - Deleting a collection deletes its memberships (the items stay). Deleting a note or an own idea deletes the memberships that point at it (`mine-store.js`).
 - `resolveMember` turns a membership into its title and link (an idea's page; a video or quote opens the first idea it sits behind; an own idea its Mine page). Something no longer there stays as "No longer here" with Remove, so a re-export never silently empties a collection.
-- `collectionFilter` is the map's test: a collection holds its ideas plus the ideas behind its videos and quotes, and its own ideas; `NOT_COLLECTED` ("none") is the opposite. An id that is no longer a collection filters nothing. `coverage` counts the library's active ideas that sit in at least one collection.
+- `collectionFilter` is the map's test: a collection holds its ideas plus the ideas behind its videos and quotes, and its own ideas; "Not in a collection yet" (the value "none") is the opposite. An id that is no longer a collection filters nothing. `coverage` counts the library's active ideas that sit in at least one collection.
 
 ## Screens
 
