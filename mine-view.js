@@ -158,6 +158,9 @@ export function myIdeaPage(id, ix, mine) {
   }
   const from = m.fromNote ? mine.note(m.fromNote) : null;
   const about = mine.about("myIdea", m.id);
+  // The note it came from shows once, under "From your note", even when it
+  // also links to the idea (two copies would share one fold-<id>).
+  const building = from ? about.notes.filter((n) => n.id !== from.id) : about.notes;
   const short = m.text.length > 40 ? `${m.text.slice(0, 39).trimEnd()}…` : m.text;
   return `
     <div class="mine-page">
@@ -167,7 +170,7 @@ export function myIdeaPage(id, ix, mine) {
       ${collectLine(mine, "myIdea", m.id, m.text)}
       ${linkList(m, ix, mine) ? `<h3>Grew from</h3>${linkList(m, ix, mine)}` : `<p class="hint">Not linked to anything yet.</p>`}
       ${from ? `<h3>From your note</h3><ul class="mine-list">${noteCard(from, ix, mine)}</ul>` : m.fromNote ? `<p class="hint">It came from a note you since deleted.</p>` : ""}
-      ${about.notes.length || about.ideas.length ? `<h3>Building on it</h3><ul class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...about.notes.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}
+      ${building.length || about.ideas.length ? `<h3>Building on it</h3><ul class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...building.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}
       <div class="btn-row">
         <button class="btn mine-btn" type="button" data-act="edit-idea" data-id="${esc(m.id)}">Edit</button>
         <button class="btn ghost" type="button" data-act="note" data-type="myIdea" data-id="${esc(m.id)}">Write a note on it</button>

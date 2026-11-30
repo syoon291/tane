@@ -253,11 +253,23 @@ function updateNav(route) {
 }
 
 let titleWatch = null;
+let titleScroll = null;
 function watchTitle(h) {
   const bar = $("#navbar");
   titleWatch?.disconnect();
   titleWatch = null;
-  if (!h || !("IntersectionObserver" in window)) { bar.classList.toggle("scrolled", !h ? false : window.scrollY > 40); return; }
+  if (titleScroll) window.removeEventListener("scroll", titleScroll);
+  titleScroll = null;
+  if (!h) { bar.classList.remove("scrolled"); return; }
+  if (!("IntersectionObserver" in window)) {
+    // Older browsers: the same test on scroll (passive, one check per frame).
+    let queued = false;
+    const check = () => { queued = false; bar.classList.toggle("scrolled", h.getBoundingClientRect().bottom < bar.offsetHeight); };
+    titleScroll = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
+    window.addEventListener("scroll", titleScroll, { passive: true });
+    check();
+    return;
+  }
   const top = bar.offsetHeight;
   titleWatch = new IntersectionObserver(([e]) => {
     bar.classList.toggle("scrolled", !e.isIntersecting && e.boundingClientRect.top < top);
