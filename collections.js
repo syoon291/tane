@@ -56,9 +56,11 @@ export function collectionsOf(members = [], type, itemId) {
   return members.filter((m) => m.type === type && m.itemId === itemId).map((m) => m.collectionId);
 }
 
-// One collection's memberships, oldest added first.
+// One collection's memberships, oldest added first. A membership of a type this
+// app does not know (a hand-edited backup, a newer app's sync) is left out, so
+// counts match what the collection page shows.
 export function membersOf(members = [], collectionId) {
-  return members.filter((m) => m.collectionId === collectionId).sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
+  return members.filter((m) => m.collectionId === collectionId && COLLECTABLE.includes(m.type)).sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
 }
 
 // The ideas a membership stands for on the map: the idea itself, or the ideas

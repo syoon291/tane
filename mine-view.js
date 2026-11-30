@@ -9,7 +9,7 @@ import { plural } from "./library.js";
 import { NOTES_FOLD, COLLECTIONS_FOLD, firstLine } from "./collapse.js";
 import { queueSection } from "./progress-view.js";
 import { collectBtn, collectLine, collectionHref } from "./collections-view.js";
-import { TYPE_WORD, NOT_COLLECTED, coverage, groupMembers } from "./collections.js";
+import { TYPE_WORD, NOT_COLLECTED, NAME_MAX, coverage, groupMembers } from "./collections.js";
 
 // mine: { notes, ideas, idea(id), note(id), about(type, id), folds? } (app.js
 // mineApi). folds (optional): the Set of collapsed keys (collapse.js).
@@ -242,7 +242,7 @@ export function collectionPage(id, ix, mine) {
         <summary>Rename or delete</summary>
         <form id="col-rename" class="col-form" data-id="${esc(c.id)}">
           <label for="col-rename-name">Name</label>
-          <input id="col-rename-name" type="text" maxlength="60" autocomplete="off" value="${esc(c.name)}">
+          <input id="col-rename-name" type="text" maxlength="${NAME_MAX}" autocomplete="off" value="${esc(c.name)}">
           <button class="btn mine-btn" type="submit">Rename</button>
         </form>
         <p id="col-rename-msg" class="msg" role="status" aria-live="polite"></p>

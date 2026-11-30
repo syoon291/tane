@@ -24,6 +24,9 @@ export function initCollectSheet(appApi) {
   s.addEventListener("change", (e) => {
     const box = e.target.closest("input[data-col]");
     if (!box || !item) return;
+    // A tap while the last change saves is dropped: put the box back so it
+    // never shows a state the store does not have.
+    if (busy) { box.checked = !box.checked; return; }
     run(async () => {
       const c = app.mine.api().collection(box.dataset.col);
       await app.mine.setCollected(box.dataset.col, item.type, item.id, box.checked);
@@ -48,13 +51,16 @@ export function initCollectSheet(appApi) {
     });
   });
   dialog().addEventListener("click", (e) => { if (e.target === dialog()) close(); });
+  // Esc closes the dialog without close(): forget the item either way.
+  dialog().addEventListener("close", () => { item = null; });
 }
 
 // One change at a time: a second tap while the first saves is dropped.
 function run(fn) {
   if (busy) return;
   busy = true;
-  Promise.resolve().then(fn).catch((err) => say(err?.message || String(err), "bad")).finally(() => { busy = false; });
+  // On a failure, redraw from the store first so no checkbox keeps a state that was not saved.
+  Promise.resolve().then(fn).catch((err) => { if (dialog().open) render(); say(err?.message || String(err), "bad"); }).finally(() => { busy = false; });
 }
 
 // it: { type, id, label } (the item to collect), or null for a new collection only.
