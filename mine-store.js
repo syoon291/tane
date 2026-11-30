@@ -18,6 +18,10 @@
 // Collections (collections.js): a collection and each membership are records
 // of their own, written and synced like notes. Deleting a note, an own idea or
 // a collection deletes the memberships that point at it.
+//
+// Verses (verses.js, memorize.js): the owner's choice on a verse per item,
+// their own verses and words, and memorization cards, written like notes. A
+// review's grade is a write too (it syncs a few seconds later).
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
@@ -25,18 +29,20 @@ import { mergeSync, reloadDue } from "./sync.js";
 import { mineAbout, promote as promoteNote } from "./notes.js";
 import { markId, markRecord, visitRecord, RESOLVERS } from "./progress.js";
 import { newCollection, nameTaken, cleanName, memberId, memberRecord, sortCollections, collectionsOf, membersOf } from "./collections.js";
+import { newVerse, cleanText, tieId, tieRecord } from "./verses.js";
+import { newCard, grade } from "./memorize.js";
 
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
 export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
-  const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [] };
+  const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [], myVerses: [], ties: [], cards: [] };
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems")]);
+    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members, data.myVerses, data.ties, data.cards] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems"), getAll("myVerses"), getAll("verseTies"), getAll("verseCards")]);
     status.syncedAt = await getDevice("notesSyncedAt", null);
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
@@ -64,12 +70,16 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       // The collections (records, by name) one item is in.
       collectionsOf: (type, id) => { const ids = new Set(collectionsOf(data.members, type, id)); return sortCollections(data.collections.filter((c) => ids.has(c.id))); },
       membersOf: (id) => membersOf(data.members, id),
+      // Verses: the owner's records (verses.js allVerses joins them with the library's).
+      verseData: { myVerses: data.myVerses, ties: data.ties, cards: data.cards },
+      cards: data.cards,
+      card: (key) => data.cards.find((c) => c.id === key) ?? null,
     };
   }
 
   // Memory writes for the demo, stamped like db.js does.
   function memWrite(writes, dels, at) {
-    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members })[store];
+    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members, myVerses: data.myVerses, verseTies: data.ties, verseCards: data.cards })[store];
     for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
     for (const { store, record } of writes) {
       const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
@@ -143,6 +153,65 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     const has = data.members.some((m) => m.id === key);
     if (on === has || (on && !data.collections.some((c) => c.id === collectionId))) return Promise.resolve();
     return on ? write([{ store: "collectionItems", record: memberRecord(collectionId, type, id) }]) : write([], [{ store: "collectionItems", key }]);
+  }
+
+  // ---------- verses ----------
+
+  // The owner's choice on a verse for one item: "kept", "rejected", "added",
+  // or null to undo it (back to a suggestion, or gone when it was added).
+  function setTie(key, reference, type, id, choice) {
+    const tid = tieId(key, type, id);
+    const had = data.ties.find((t) => t.id === tid);
+    if (!choice) return had ? write([], [{ store: "verseTies", key: tid }]) : Promise.resolve();
+    if (had?.choice === choice) return Promise.resolve();
+    return write([{ store: "verseTies", record: tieRecord(key, type, id, choice, reference) }]);
+  }
+
+  // A verse the owner adds (or new words for one they have). tieTo: { type, id,
+  // suggested } ties it to that item too: "kept" when the library suggests it
+  // there, else "added". Returns { record } or { error }.
+  async function saveVerse(reference, text, tieTo = null) {
+    const made = newVerse(reference, text);
+    if (made.error) return made;
+    const had = data.myVerses.find((v) => v.id === made.record.id);
+    const record = had ? { ...had, reference: made.record.reference, text: made.record.text || had.text } : made.record;
+    const writes = [{ store: "myVerses", record }];
+    if (tieTo) writes.push({ store: "verseTies", record: tieRecord(record.id, tieTo.type, tieTo.id, tieTo.suggested ? "kept" : "added", record.reference) });
+    await write(writes);
+    return { record };
+  }
+
+  // The owner's own words for a verse (from their Bible), or "" to go back to the suggestion's.
+  async function setVerseWords(key, reference, text) {
+    const had = data.myVerses.find((v) => v.id === key);
+    const words = cleanText(text);
+    if (!had && !words) return { record: null };
+    const record = had ? { ...had, text: words } : { id: key, reference, text: words, createdAt: new Date().toISOString() };
+    await write([{ store: "myVerses", record }]);
+    return { record };
+  }
+
+  // A verse the owner added: it, the places they tied it and its card go.
+  function deleteVerse(key) {
+    const dels = [
+      ...(data.myVerses.some((v) => v.id === key) ? [{ store: "myVerses", key }] : []),
+      ...data.ties.filter((t) => t.ref === key).map((t) => ({ store: "verseTies", key: t.id })),
+      ...(data.cards.some((c) => c.id === key) ? [{ store: "verseCards", key }] : []),
+    ];
+    return dels.length ? write([], dels) : Promise.resolve();
+  }
+
+  // Start memorizing a verse (on) or stop (its progress goes with it).
+  function setCard(key, reference, on) {
+    const has = data.cards.some((c) => c.id === key);
+    if (on === has) return Promise.resolve();
+    return on ? write([{ store: "verseCards", record: newCard(key, reference) }]) : write([], [{ store: "verseCards", key }]);
+  }
+
+  // One review answered: the card's next day (memorize.js grade).
+  function gradeCard(key, got) {
+    const c = data.cards.find((x) => x.id === key);
+    return c ? write([{ store: "verseCards", record: grade(c, got) }]) : Promise.resolve();
   }
 
   // Covered and priority, set by hand: saved and synced like a note.
@@ -259,5 +328,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setTie, saveVerse, setVerseWords, deleteVerse, setCard, gradeCard, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
 }

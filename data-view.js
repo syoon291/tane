@@ -96,6 +96,28 @@ function librarySection(st) {
   </section>`;
 }
 
+// The Bible verses switch, at the top: off hides every verse feature, nothing is deleted.
+function switchSection(st) {
+  const on = !!st.versesOn;
+  return `<section class="sheet-sec switch-sec">
+    <div class="switch-row">
+      <span class="switch-text"><span class="switch-label" id="verses-switch-label">Bible verses (NIV)</span><span class="hint" id="verses-switch-hint">${on ? "Verses show on themes and ideas, in the Verses tab and on Today." : "Hidden. Turn on to see verses on themes and ideas, the Verses tab and memorizing. Nothing is deleted while off."}</span></span>
+      <button class="switch" type="button" role="switch" id="verses-switch" data-act="verses-switch" aria-checked="${on}" aria-labelledby="verses-switch-label" aria-describedby="verses-switch-hint"><span class="switch-knob" aria-hidden="true"></span></button>
+    </div>
+  </section>`;
+}
+
+// The verses' copyright notice (from the library) and where their words come from.
+function versesSection(st) {
+  const ix = st.index;
+  if (!ix?.verses?.length) return "";
+  return `<section class="sheet-sec" aria-labelledby="verses-h">
+    <h3 id="verses-h">Verses</h3>
+    <p class="hint">${esc(plural(ix.verses.length, "verse"))} suggested for your themes and ideas. Their words were suggested along with them and are not checked against a Bible: tap NIV beside a verse to read it on Bible Gateway, and use your own words on a verse's page.</p>
+    ${ix.versesNotice ? `<p class="verse-notice">${esc(ix.versesNotice)}</p>` : ""}
+  </section>`;
+}
+
 // Notes sync: what the owner writes goes to tane-data app/latest.json.
 function notesSection(st) {
   if (st.demo || !st.linked) return "";
@@ -117,7 +139,9 @@ async function renderSheet() {
   sheet().innerHTML = `
     <div class="sheet-head"><h2 id="data-title">Data</h2>${closeBtn}</div>
     <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
+    ${switchSection(st)}
     ${librarySection(st)}
+    ${st.versesOn ? versesSection(st) : ""}
     ${notesSection(st)}
     <section class="sheet-sec" aria-labelledby="backup-h">
       <h3 id="backup-h">Backup</h3>
@@ -157,6 +181,11 @@ async function onAct(act) {
     const file = buildBackup(await dump(FILE_STORES));
     downloadFile(backupFileName(), JSON.stringify(file, null, 2), "application/json");
     say("Backup saved.", "good");
+  } else if (act === "verses-switch") {
+    app.setVersesOn(!app.state.versesOn);
+    await renderSheet();
+    $("#verses-switch")?.focus();
+    say(app.state.versesOn ? "Bible verses on." : "Bible verses off. Nothing is deleted.", "good");
   } else if (act === "import") {
     $("#import-file").click();
   }

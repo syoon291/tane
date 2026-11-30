@@ -70,7 +70,7 @@ test("two phones adding different items to one collection both keep theirs; a re
 });
 
 test("the database gets collections in their own upgrade step, and backups carry them", () => {
-  assert.equal(DB_VERSION, 4);
+  assert.ok(DB_VERSION >= 4);
   const made = [];
   UPGRADES[3]({ createObjectStore: (name, o) => made.push([name, o.keyPath]) });
   assert.deepEqual(made, [["collections", "id"], ["collectionItems", "id"]]);

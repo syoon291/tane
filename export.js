@@ -9,6 +9,7 @@
 // carries that take under `replyTo`, Claude's words kept apart from the owner's.
 import { resolveLink, sortNewest, KIND_LABEL, replyLink } from "./notes.js";
 import { sortCollections, membersOf, resolveMember } from "./collections.js";
+import { allVerses, resolveTarget } from "./verses.js";
 
 export const EXPORT_ID = "tane-export";
 export const EXPORT_VERSION = 1;
@@ -36,7 +37,18 @@ function replyOut(rec, ix) {
   };
 }
 
-// stores: { notes, myIdeas, collections?, collectionItems? } from the owner's
+// The verses the owner kept, added or memorizes: the reference, their own
+// words (never the suggested ones), where they tied it and the memorizing.
+function versesOut(stores, ix) {
+  const list = allVerses(ix, { myVerses: stores?.myVerses ?? [], ties: stores?.verseTies ?? [], cards: stores?.verseCards ?? [] }).filter((v) => v.kept);
+  return list.map((v) => ({
+    reference: v.reference, words: v.own?.text || null,
+    ties: v.ties.filter((t) => t.choice).map((t) => { const r = resolveTarget(ix, t.type, t.id); return { type: t.type, id: t.id, choice: t.choice, text: r.missing ? null : r.title }; }),
+    memorizing: v.card ? { step: v.card.step, due: v.card.due, reviews: v.card.reviews ?? 0 } : null,
+  }));
+}
+
+// stores: { notes, myIdeas, collections?, collectionItems?, myVerses?, verseTies?, verseCards? } from the owner's
 // store. ix: the library index or null. Each collection lists what is in it
 // (with the current text of each item); each note and own idea names the
 // collections it is in.
@@ -63,6 +75,7 @@ export function buildExport(stores, ix, now = new Date()) {
       id: c.id, name: c.name, createdAt: c.createdAt ?? null,
       items: membersOf(members, c.id).map((m) => { const r = resolveMember(m, ix, mine); return { type: m.type, id: m.itemId, source: ["idea", "video", "quote"].includes(m.type), text: r.missing ? null : r.title, missing: r.missing }; }),
     })),
+    verses: versesOut(stores, ix),
     myIdeas: sortNewest(myIdeas).map((m) => ({ id: m.id, text: m.text, createdAt: m.createdAt, editedAt: m.editedAt ?? null, fromNote: m.fromNote ?? null, links: linksOut(m, ix, mine), replyTo: replyOut(m, ix), collections: inCols("myIdea", m.id) })),
     notes: sortNewest(stores?.notes ?? []).map((n) => ({
       id: n.id, text: n.text, createdAt: n.createdAt, editedAt: n.editedAt ?? null,
@@ -108,6 +121,16 @@ export function toMarkdown(exp) {
       out.push(`### ${oneLine(c.name)}`, "");
       if (!c.items.length) out.push("Empty.", "");
       else out.push(...c.items.map((it) => `- ${it.type}${it.source ? " (from the videos)" : " (yours)"} \`${it.id}\`${it.missing ? " (no longer there)" : `: ${it.source ? `"${oneLine(it.text)}"` : oneLine(it.text)}`}`), "");
+    }
+  }
+  const verses = exp.verses ?? [];
+  if (verses.length) {
+    out.push("## My verses", "");
+    for (const v of verses) {
+      out.push(`### ${v.reference}`, "");
+      if (v.words) out.push(`> ${md(v.words)}`, "");
+      if (v.ties.length) out.push(...v.ties.map((t) => `- ${t.choice === "rejected" ? "Set aside for" : t.choice === "added" ? "Added to" : "Kept for"} ${t.type} \`${t.id}\`${t.text ? `: "${oneLine(t.text)}"` : " (no longer there)"}`), "");
+      if (v.memorizing) out.push(`Memorizing: ${v.memorizing.reviews} reviews, next ${v.memorizing.due}`, "");
     }
   }
   out.push("## My own ideas", "");

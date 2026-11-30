@@ -17,7 +17,7 @@ GitHub Pages, source GitHub Actions. The URL is in `docs/docsic.json`. The repo 
 
 ## Offline (service worker)
 
-`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. Bump `CACHE` when the shell list changes so old caches are cleared (`tane-v7` since wave 4 added `collections.js`, `collections-view.js` and `collect-sheet.js`, which the Pages workflow also copies).
+`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. Bump `CACHE` when the shell list changes so old caches are cleared (`tane-v8` since wave 5 added `verses.js`, `memorize.js`, `verses-view.js` and `verse-sheet.js`, which the Pages workflow also copies).
 
 ## Owner steps
 

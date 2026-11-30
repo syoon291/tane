@@ -69,6 +69,9 @@ for (const v of demo.library.videos) {
   if (!/^@demo(\.[a-z]+)?$/.test(v.creator)) fail(`demo/library.json: video ${v.id} has a creator that is not a made-up @demo name`);
   if (!/^https:\/\/www\.tiktok\.com\/@demo\/video\/\d+$/.test(v.url)) fail(`demo/library.json: video ${v.id} links somewhere other than a made-up @demo URL`);
 }
+// Public repo: no Bible text. Demo verses carry made-up placeholder words only (NIV text lives only in tane-data).
+for (const v of demo.library.verses) if (!/placeholder/i.test(v.text)) fail(`demo/library.json: verse ${v.reference} has words that are not marked as a made-up placeholder`);
+if (demo.library.verses.length && !/placeholder/i.test(demo.library.versesNotice)) fail("demo/library.json: verses_notice must say the demo verses are placeholders");
 // No token-shaped strings in anything that ships.
 for (const f of [...MODULES, "sw.js", "index.html", "demo/library.json"]) if (/github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}/.test(readFileSync(f, "utf8"))) fail(`${f} contains something that looks like a GitHub token`);
 
@@ -76,4 +79,4 @@ for (const f of [...MODULES, "sw.js", "index.html", "demo/library.json"]) if (/g
 const low = contrastFailures(readFileSync("styles.css", "utf8"));
 if (low.length) fail(`contrast below the floor in styles.css:\n  ${low.join("\n  ")}`);
 
-console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight, demo library valid (${demo.library.ideas.length} ideas), contrast meets its floors`);
+console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight, demo library valid (${demo.library.ideas.length} ideas, ${demo.library.verses.length} placeholder verses), contrast meets its floors`);

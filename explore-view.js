@@ -15,6 +15,7 @@ import { mapBar, mapSection } from "./map-view.js";
 import { marksBar, rowMarks, priorityOf, continueSection } from "./progress-view.js";
 import { prioritySort } from "./progress.js";
 import { collectBtn, collectLine } from "./collections-view.js";
+import { versesSection } from "./verses-view.js";
 
 // The rows of a level, priority first when the owner asked for it.
 const ordered = (list, mine, kind, on) => (on ? prioritySort(list, (x) => priorityOf(mine, kind, x.id)) : list);
@@ -115,6 +116,7 @@ export function areaPage(ix, areaId, mine, { bar = "", map = null, prioFirst = f
     ${map ?? `<h3 id="themes-h">Themes</h3>
     ${items ? `<ul class="rows" aria-labelledby="themes-h">${items}</ul>` : `<p class="card empty">No themes in this area yet.</p>`}`}
     ${claudeTake(ix, a.id, mine, a.name)}
+    ${versesSection(ix, mine, "area", a.id, a.name)}
     ${yourNotes("area", a.id, ix, mine)}`;
 }
 
@@ -136,6 +138,7 @@ export function themePage(ix, themeId, mine, { bar = "", map = null, prioFirst =
     ${map ?? `<h3 id="ideas-h">Ideas</h3>
     ${items ? `<ul class="rows" aria-labelledby="ideas-h">${items}</ul>` : `<p class="card empty">No ideas in this theme yet.</p>`}`}
     ${claudeTake(ix, t.id, mine, t.name)}
+    ${versesSection(ix, mine, "theme", t.id, t.name)}
     ${yourNotes("theme", t.id, ix, mine)}`;
 }
 
@@ -205,6 +208,7 @@ export function ideaPage(ix, ideaId, mine) {
     ${marksBar("idea", i.id, mine, shorten(i.claim))}
     ${collectLine(mine, "idea", i.id, i.claim)}
     ${claudeTake(ix, i.id, mine, shorten(i.claim))}
+    ${versesSection(ix, mine, "idea", i.id, shorten(i.claim))}
 
     <div class="source">
       ${videos.length ? `<section class="block" aria-labelledby="videos-h">

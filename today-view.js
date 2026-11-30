@@ -10,6 +10,14 @@ import { plural } from "./library.js";
 import { noteCard } from "./mine-view.js";
 import { dayContent, dayNumber, dayOf, answeredOn, writingOf } from "./today.js";
 import { rowMarks } from "./progress-view.js";
+import { dueCards } from "./memorize.js";
+
+// "3 verses to review today", a link to the review, when any are due.
+function versesDue(mine) {
+  if (!mine?.versesOn) return "";
+  const n = dueCards(mine?.cards ?? []).length;
+  return n ? `<p class="verses-due"><a class="row" href="#verses/review"><span class="row-title">${n === 1 ? "1 verse" : `${n} verses`} to review today</span><span class="row-meta">Memorize · a few minutes</span></a></p>` : "";
+}
 
 const heading = (text) => `<h2 class="page-title" tabindex="-1" data-focus>${esc(text)}</h2>`;
 
@@ -115,5 +123,6 @@ export function todayPage(ix, mine, day, days, key) {
         <a class="btn ghost" href="${hrefFor("idea", i.id)}">Open the idea</a>
       </div>
     </section>
+    ${versesDue(mine)}
     ${earlierDays(ix, mine, days, key)}`;
 }

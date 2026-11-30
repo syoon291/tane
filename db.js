@@ -5,9 +5,9 @@
 import { TOMBSTONES, tombstoneId, withTombstones } from "./merge.js";
 
 export const DB_NAME = "tane";
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
-export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", collections: "id", collectionItems: "id", [TOMBSTONES]: "id" };
+export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", collections: "id", collectionItems: "id", myVerses: "id", verseTies: "id", verseCards: "id", [TOMBSTONES]: "id" };
 
 // UPGRADES[n] moves a database from version n to n+1.
 export const UPGRADES = [
@@ -44,6 +44,15 @@ export const UPGRADES = [
     // Both are owner stores: backed up and synced.
     db.createObjectStore("collections", { keyPath: KEY_PATHS.collections });
     db.createObjectStore("collectionItems", { keyPath: KEY_PATHS.collectionItems });
+  },
+  (db) => {
+    // v5 (wave 5, verses; verses.js and memorize.js have the record shapes):
+    // verses the owner added (or their own words for one), their choices on
+    // each verse per item (kept, set aside, added), and memorization cards.
+    // All owner stores: backed up and synced.
+    db.createObjectStore("myVerses", { keyPath: KEY_PATHS.myVerses });
+    db.createObjectStore("verseTies", { keyPath: KEY_PATHS.verseTies });
+    db.createObjectStore("verseCards", { keyPath: KEY_PATHS.verseCards });
   },
 ];
 
