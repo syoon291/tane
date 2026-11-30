@@ -90,7 +90,7 @@ Opening an item (every navigation and boot) records a visit; scroll is saved whe
 
 ## Data sheet
 
-At the top, the "Bible verses (NIV)" switch (a `role="switch"` button; off hides every verse feature, see [verses.md](verses.md#the-switch)). Library section: when not linked, the token steps and the token form; when linked, last loaded / exported times, the idea count, the last error, Reload and Unlink; in demo mode, Leave the demo. "Verses" section (when the library has verses): what the suggested words are and the NIV notice. "Your notes" section (linked, not demo): last synced, the last error, Sync now. Backup section: export and import (see [data-flow.md](data-flow.md#backup)). Messages go to a `role="status"` line in the sheet.
+At the top, the "Bible verses (NIV)" switch (a `role="switch"` button; off hides every verse feature, see [verses.md](verses.md#the-switch)). Library section: when not linked, the token steps and the token form; when linked, last loaded / exported times, the idea count, the last error, Reload and Unlink; in demo mode, Leave the demo. "Verses" section (when the library has verses): what the suggested words are and the NIV notice. "Your notes" section (linked, not demo): last synced, the last error, Sync now. "Home screen widget" section (linked, not demo): when the quotes were last sent, the last error, Copy the widget script, Show the script, and the setup steps in a disclosure ([widget.md](widget.md#setting-it-up-owner-steps)). Backup section: export and import (see [data-flow.md](data-flow.md#backup)). Messages go to a `role="status"` line in the sheet.
 
 ## Library choice at boot
 

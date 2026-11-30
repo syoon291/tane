@@ -14,6 +14,7 @@ The app reads the owner's private repo `syoon291/tane-data` through the GitHub C
 |------|-----------|---------|
 | `library/latest.json` | furikaeri `export` (computer) | reads (phase 1) |
 | `app/latest.json` | the app | reads and writes the owner's notes with genki's merging sync ([below](#notes-sync)) |
+| `widget/today.json` | the app | writes Today's quotes for the home screen widget after each notes sync, when they changed (`writeWidget`; [widget.md](widget.md)) |
 
 `call()` refuses any URL but the repo itself and the files in `PATHS`. The library is read with the raw media type (works over 1 MB) and `cache: "no-store"`, with a 30 s timeout; redirects are refused, so none can take the token past that list.
 

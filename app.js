@@ -22,6 +22,7 @@ import { readFolds, writeFolds, setFolds } from "./collapse.js";
 import { routeItem, resolveItem, markId, saveScroll, scrollOf } from "./progress.js";
 import { todayPage } from "./today-view.js";
 import { dayKey, pickToday, dayRecord, dayValid } from "./today.js";
+import { appLink } from "./widget.js";
 import { initCollectSheet, openCollect } from "./collect-sheet.js";
 import { TYPE_WORD, NOT_COLLECTED } from "./collections.js";
 import { renderVerses, versesResults, defaultFilter, versesOf } from "./verses-view.js";
@@ -302,7 +303,11 @@ function titleFor() {
 function todayDay() {
   const key = dayKey();
   const saved = mine.api(state.index).day(key);
-  if (dayValid(saved, state.index)) return { key, day: saved };
+  if (dayValid(saved, state.index)) {
+    // A day planned ahead for the widget is shown now: it counts as shown from here on.
+    if (saved.planned) { const { planned, ...rec } = saved; mine.saveDay(rec); return { key, day: rec }; }
+    return { key, day: saved };
+  }
   return { key, day: nextDay(key, saved) };
 }
 
@@ -672,7 +677,7 @@ async function boot() {
   initMusicSheet(app);
   initPlayer();
   state.demo = new URLSearchParams(location.search).has("demo");
-  mine = createMine({ demo: state.demo, onChange: () => render() });
+  mine = createMine({ demo: state.demo, onChange: () => render(), widget: () => (state.index && !state.demo ? { ix: state.index, open: appLink(location) } : null) });
   try {
     state.linked = !!(await getDevice(TOKEN));
     state.record = (await get("library", "current")) ?? null;

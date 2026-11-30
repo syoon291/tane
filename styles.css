@@ -426,6 +426,10 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 /* ---------- welcome ---------- */
 .welcome h3 { margin: 0; }
 .steps { margin: 0; padding-left: 22px; }
+/* The home screen widget section (Data sheet). */
+.script-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 4px; color: var(--accent); font-weight: 600; }
+.widget-steps { margin-top: 8px; }
+.widget-steps summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
 .steps li + li { margin-top: 6px; }
 code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 6px; }
 

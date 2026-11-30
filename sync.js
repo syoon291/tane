@@ -1,7 +1,8 @@
 // The link to the owner's private GitHub repo tane-data, through the GitHub
 // Contents API. It reads library/latest.json (written by furikaeri's export,
 // never written here) and reads and writes app/latest.json (the owner's
-// notes, with genki's merging sync: mergeSync here, the merge in merge.js).
+// notes, with genki's merging sync: mergeSync here, the merge in merge.js),
+// and writes widget/today.json (the home screen widget's file, widget.js).
 // Pure functions with fetch passed in, so they run under `node --test` with a
 // mocked fetch as well as in the browser.
 //
@@ -11,7 +12,8 @@
 export const REPO = "syoon291/tane-data";
 export const LIBRARY_PATH = "library/latest.json";
 export const APP_PATH = "app/latest.json";
-export const PATHS = [LIBRARY_PATH, APP_PATH];
+export const WIDGET_PATH = "widget/today.json";
+export const PATHS = [LIBRARY_PATH, APP_PATH, WIDGET_PATH];
 const API = "https://api.github.com";
 const REPO_URL = `${API}/repos/${REPO}`;
 const fileUrl = (path) => `${REPO_URL}/contents/${path}`;
@@ -107,22 +109,46 @@ export async function fetchAppFile(token, fetchFn = fetch) {
   return { sha: meta.sha, text };
 }
 
-// One PUT of `text` to app/latest.json over version `sha` (null for a new file).
+// One PUT of `text` to `path` over version `sha` (null for a new file).
 // Returns { sha } on success, or { conflict: true } when the file moved on
 // since (GitHub answers 409, or 422 to a write without a sha when the file exists).
-async function putOnce(token, text, sha, fetchFn, message) {
+async function putOnce(token, text, sha, fetchFn, message, path = APP_PATH) {
   const body = { message, content: toBase64(text) };
   if (sha) body.sha = sha;
-  const res = await call(fetchFn, fileUrl(APP_PATH), { method: "PUT", headers: { ...headers(token), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await call(fetchFn, fileUrl(path), { method: "PUT", headers: { ...headers(token), "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (res.ok) {
     const out = await res.json().catch(() => null);
     const next = out?.content?.sha;
-    if (typeof next !== "string") throw new SyncError("GitHub saved the notes but sent an unexpected answer.", "github");
+    if (typeof next !== "string") throw new SyncError(`GitHub saved ${path} but sent an unexpected answer.`, "github");
     return { sha: next };
   }
   // 422 means "a sha was needed" only when none was sent; otherwise it is a real refusal.
   if (res.status === 409 || (res.status === 422 && !sha)) return { conflict: true };
-  throw await failure(res, `save ${APP_PATH}`);
+  throw await failure(res, `save ${path}`);
+}
+
+// The sha of a file, or null when it is not there yet (the repo visible).
+async function shaOf(token, path, fetchFn) {
+  const res = await call(fetchFn, fileUrl(path), { headers: headers(token, "application/vnd.github.object+json") });
+  if (res.status === 404) { await checkAccess(token, fetchFn); return null; }
+  if (!res.ok) throw await failure(res, `read ${path}`);
+  const meta = await res.json().catch(() => null);
+  if (typeof meta?.sha !== "string") throw new SyncError(`GitHub sent an unexpected answer for ${path}.`, "github");
+  return meta.sha;
+}
+
+// Write the widget's file (widget/today.json). It is made from the notes on
+// this phone, so the newest write simply wins: on a conflict it takes the new
+// version's sha and writes again. Like the notes, it goes only to a private repo.
+export async function writeWidget(token, text, { fetchFn = fetch, message = "tane widget" } = {}) {
+  const access = await checkAccess(token, fetchFn);
+  if (access.private !== true) throw new SyncError(`${REPO} is not private, so the widget's quotes were not sent.`, "public");
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    const sha = await shaOf(token, WIDGET_PATH, fetchFn);
+    const out = await putOnce(token, text, sha, fetchFn, message, WIDGET_PATH);
+    if (!out.conflict) return out;
+  }
+  throw new SyncError("GitHub kept reporting a conflict for the widget's file. Try again in a minute.", "github");
 }
 
 // The merging sync: fetch app/latest.json, let `build(remote)` turn it

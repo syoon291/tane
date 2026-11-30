@@ -16,6 +16,12 @@ for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
 }
+// The home screen widget's Scriptable script (scriptable/, copied onto the phone).
+const SCRIPTS = readdirSync("scriptable").filter((f) => f.endsWith(".js")).map((f) => `scriptable/${f}`);
+for (const f of SCRIPTS) {
+  try { execFileSync(process.execPath, ["--check", "--input-type=module"], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
+  catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
+}
 
 let manifest;
 try { manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8")); }
@@ -76,7 +82,7 @@ for (const v of demo.library.videos) {
 for (const v of demo.library.verses) if (!/placeholder/i.test(v.text)) fail(`demo/library.json: verse ${v.reference} has words that are not marked as a made-up placeholder`);
 if (demo.library.verses.length && !/placeholder/i.test(demo.library.versesNotice)) fail("demo/library.json: verses_notice must say the demo verses are placeholders");
 // No token-shaped strings in anything that ships.
-for (const f of [...MODULES, "sw.js", "index.html", "demo/library.json"]) if (/github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}/.test(readFileSync(f, "utf8"))) fail(`${f} contains something that looks like a GitHub token`);
+for (const f of [...MODULES, ...SCRIPTS, "sw.js", "index.html", "demo/library.json"]) if (/github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}/.test(readFileSync(f, "utf8"))) fail(`${f} contains something that looks like a GitHub token`);
 
 // Color tokens keep their contrast floors in light and dark (scripts/contrast.mjs).
 const low = contrastFailures(readFileSync("styles.css", "utf8"));
