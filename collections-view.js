@@ -26,7 +26,7 @@ export function collectLine(mine, type, id, label) {
   const cols = mine.collectionsOf(type, id);
   const chips = cols.map((c) => `<li><a class="col-chip" href="${esc(collectionHref(c.id))}">${esc(c.name)}</a></li>`).join("");
   return `<div class="collect-line">
-    ${cols.length ? `<span class="collect-label" id="in-cols-${esc(id)}">In</span><ul class="col-chips" aria-labelledby="in-cols-${esc(id)}">${chips}</ul>` : ""}
+    ${cols.length ? `<span class="collect-label" id="in-cols-${esc(id)}">In</span><ul role="list" class="col-chips" aria-labelledby="in-cols-${esc(id)}">${chips}</ul>` : ""}
     <button class="mark-btn collect-btn" type="button" id="collect-btn" ${itemData(type, id, label)} aria-haspopup="dialog">${cols.length ? "Collections" : "+ Add to collection"}<span class="visually-hidden">: ${esc(label)}</span></button>
   </div>`;
 }

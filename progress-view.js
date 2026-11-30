@@ -66,8 +66,8 @@ export function continueSection(ix, mine) {
   const more = recent.length || most.length ? `<section class="jump${open ? "" : " folded"}" aria-labelledby="jump-h">
       <h3 id="jump-h"><button class="fold-title" type="button" data-act="unfold" data-id="${JUMP_OPEN}" aria-expanded="${open}" aria-controls="jump-body"><span>Recent and most visited</span><span class="fold-chev" aria-hidden="true"></span></button></h3>
       <div class="fold-body" id="jump-body"${open ? "" : " hidden"}>
-        ${recent.length ? `<h4 class="jump-h" id="recent-h">Recent</h4><ul class="rows compact" aria-labelledby="recent-h">${recent.map((x) => jumpRow(x)).join("")}</ul>` : ""}
-        ${most.length ? `<h4 class="jump-h" id="most-h">Most visited</h4><ul class="rows compact" aria-labelledby="most-h">${most.map((x) => jumpRow(x, `opened ${plural(x.visit.openCount, "time")}`)).join("")}</ul>` : ""}
+        ${recent.length ? `<h4 class="jump-h" id="recent-h">Recent</h4><ul role="list" class="rows compact" aria-labelledby="recent-h">${recent.map((x) => jumpRow(x)).join("")}</ul>` : ""}
+        ${most.length ? `<h4 class="jump-h" id="most-h">Most visited</h4><ul role="list" class="rows compact" aria-labelledby="most-h">${most.map((x) => jumpRow(x, `opened ${plural(x.visit.openCount, "time")}`)).join("")}</ul>` : ""}
       </div>
     </section>` : "";
   return `<a class="resume-card" href="${esc(last.href)}" data-resume>
@@ -86,7 +86,7 @@ export function queueSection(ix, mine) {
   const total = groups.reduce((s, g) => s + g.items.length, 0);
   const shut = !!mine.folds?.has(QUEUE_FOLD);
   const body = groups.length ? groups.map((g) => `<h4 class="queue-h" id="queue-p${g.priority}">Priority ${g.priority}</h4>
-      <ul class="rows queue" aria-labelledby="queue-p${g.priority}">${g.items.map((x) => queueRow(x)).join("")}</ul>`).join("")
+      <ul role="list" class="rows queue" aria-labelledby="queue-p${g.priority}">${g.items.map((x) => queueRow(x)).join("")}</ul>`).join("")
     : `<p class="hint queue-empty">Give an area, theme or idea a priority (1, 2 or 3) on its page, and it lands here.</p>`;
   return `<section class="queue-section${shut ? " folded" : ""}" aria-labelledby="queue-h">
       <h3 id="queue-h"><button class="fold-title" type="button" data-act="fold" data-id="${QUEUE_FOLD}" aria-expanded="${!shut}" aria-controls="queue-body"><span>My queue${total ? ` <span class="count">(${total})</span>` : ""}</span><span class="fold-chev" aria-hidden="true"></span></button></h3>

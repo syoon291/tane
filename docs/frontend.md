@@ -79,14 +79,20 @@ Opening an item (every navigation and boot) records a visit; scroll is saved whe
 
 ## Accessibility
 
-- Each screen has one `h2` (`tabindex="-1"`, `data-focus`); after a hash change the app scrolls to the top and moves focus to it, so a screen reader reads the new page.
+- The page has one visually hidden `h1` ("tane", in the navigation bar); each screen has one `h2` (`tabindex="-1"`, `data-focus`); after a hash change the app scrolls to the top and moves focus to it, so a screen reader reads the new page. Headings inside a screen never skip a level (Claude's take uses `h3`).
+- Lists built from templates carry `role="list"`, since Safari drops list semantics from a `ul`/`ol` styled with `list-style: none`.
+- Controls repeated in one list say which item they act on in visually hidden text ("+ Note on the quote \"…\"", "Edit the note \"…\"", "Write about: …"), so VoiceOver's controls list tells them apart.
+- Reduced motion turns off every transition and the map zoom, the pressed scale of buttons and the "+" included.
 - Lists are real `ul`/`ol`, sections have headings, rows are links, actions are buttons; tap targets are at least 44px.
 - Link kinds never rely on color alone (text label and mark shape too; dash pattern on the map).
 - The map is never the only way in: List shows the same level as rows, and every map node is a labelled link.
-- `#announcer` (polite live region) speaks a finished library load or import.
+- `#announcer` (polite live region) speaks a finished library load or import, and how many entries match a search in Mine or Verses once typing pauses (the results themselves are not a live region, so the list is not read on each keystroke).
 - Collapse controls are real buttons with `aria-expanded` and `aria-controls`; the collapsed content is `hidden`.
 - A background reload or sync re-renders the view and puts focus back on the same link, button (a collapse button included), the map's folder or collection select or the Mine search box (caret kept). Changing a map filter or the view is announced.
 - The note sheet is a `<dialog>` with a heading; focus goes to the text box; each link's kind select and remove button are labelled with the linked item's name.
+- When a sheet closes, focus goes back to the control that opened it, found again by its id or `data-*` when saving redrew the view (`ui.js` `keepOpenerFocus`). In the Data sheet, Reload, Sync now and Unlink leave focus on the same button (or the sheet's heading when it is gone), and the status line sticks to the top of the sheet while it scrolls, so a tap far down still shows its result.
+- Links that open a new tab say so in visually hidden text.
+- Without `IntersectionObserver` the compact title follows a passive scroll listener instead.
 
 ## Data sheet
 

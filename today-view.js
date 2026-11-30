@@ -79,7 +79,7 @@ function earlierDays(ix, mine, days, key, max = 6) {
         <span class="row-meta">${esc(longDay(d.id))}${wrote ? ` · <span class="today-wrote">You wrote about it</span>` : ""}</span>
       </a></li>`;
     }).join("");
-  return rows ? `<section class="block" aria-labelledby="earlier-h"><h3 id="earlier-h">Earlier days</h3><ul class="rows" aria-labelledby="earlier-h">${rows}</ul></section>` : "";
+  return rows ? `<section class="block" aria-labelledby="earlier-h"><h3 id="earlier-h">Earlier days</h3><ul role="list" class="rows" aria-labelledby="earlier-h">${rows}</ul></section>` : "";
 }
 
 // day: today's record ({ ideaId, reason, shown }) or null; days: every day record;
@@ -113,12 +113,12 @@ export function todayPage(ix, mine, day, days, key) {
     </article>
     ${before ? `<section class="block mine-section today-before" aria-labelledby="before-h">
       <h3 id="before-h">What you wrote before</h3>
-      <ul class="mine-list">${noteCard(before, ix, mine, here)}</ul>
+      <ul role="list" class="mine-list">${noteCard(before, ix, mine, here)}</ul>
     </section>` : ""}
     <section class="block today-ask" aria-labelledby="ask-h">
       <h3 id="ask-h">${day.reason === "deeper" ? "Go deeper" : "Today's question"}</h3>
       ${q ? `<p class="today-question">${esc(q.text)}</p>` : `<p class="today-question">What does this idea mean for you today?</p>`}
-      ${answers.length ? `<p class="today-done"><span aria-hidden="true">✓ </span>You wrote about this today</p><ul class="mine-list">${answers.map((n) => noteCard(n, ix, mine, here)).join("")}</ul>` : ""}
+      ${answers.length ? `<p class="today-done"><span aria-hidden="true">✓ </span>You wrote about this today</p><ul role="list" class="mine-list">${answers.map((n) => noteCard(n, ix, mine, here)).join("")}</ul>` : ""}
       <div class="btn-row">
         ${write}
         <button class="btn ghost" type="button" data-act="today-another">Another idea</button>

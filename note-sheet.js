@@ -179,7 +179,7 @@ function renderLinks() {
   const q = $("#link-q")?.value ?? "";
   $("#note-links-wrap").innerHTML = `
     <h3 id="links-title">Linked to</h3>
-    ${rows ? `<ul class="note-links" aria-labelledby="links-title">${rows}</ul>` : `<p class="hint">Not linked: a free-standing thought.</p>`}
+    ${rows ? `<ul role="list" class="note-links" aria-labelledby="links-title">${rows}</ul>` : `<p class="hint">Not linked: a free-standing thought.</p>`}
     <button id="add-link-btn" class="link-btn" type="button" data-act="add-link"${searchOpen ? " hidden" : ""}>+ Add a link</button>
     <div id="link-search" class="link-search"${searchOpen ? "" : " hidden"}>
       <label for="link-q">Find an idea, theme or area (or an idea of yours)</label>

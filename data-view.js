@@ -14,8 +14,8 @@ let app;
 
 // The exact token settings, shown on the welcome card and in the sheet.
 export const TOKEN_STEPS = `
-  <ol class="steps">
-    <li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Settings › Developer settings › Fine-grained tokens › Generate new token</a>.</li>
+  <ol role="list" class="steps">
+    <li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Settings › Developer settings › Fine-grained tokens › Generate new token<span class="visually-hidden"> (opens a new tab)</span></a>.</li>
     <li>Name it <b>tane</b>. Resource owner: <b>syoon291</b>. Expiration: your choice (a year is fine; make a new one when it runs out).</li>
     <li>Repository access: <b>Only select repositories</b>, then pick <b>tane-data</b>.</li>
     <li>Permissions › Repository permissions › <b>Contents: Read and write</b>. (Metadata: read-only is added by itself.) Nothing else.</li>
@@ -52,6 +52,13 @@ export async function openDataSheet(focusToken = false) {
   await renderSheet();
   if (!dialog().open) dialog().showModal();
   if (focusToken) $("#token-input")?.focus();
+}
+
+// After the sheet is rebuilt, focus goes back to the button that was tapped,
+// or to the sheet's heading when that button is gone (Unlink, a first link).
+function refocus(act) {
+  const btn = sheet().querySelector(`[data-act="${act}"]`);
+  (btn ?? $("#data-title"))?.focus();
 }
 
 function say(text, tone = "") {
@@ -143,12 +150,12 @@ function widgetSection(st) {
     <dl class="facts"><div><dt>Quotes sent</dt><dd>${s.widgetSentAt ? esc(when(s.widgetSentAt)) : "not yet (after the next sync)"}</dd></div></dl>
     ${s.widgetError ? `<p class="msg bad">${esc(s.widgetError)}</p>` : ""}
     <button class="btn" type="button" data-act="copy-widget">Copy the widget script</button>
-    <a class="script-link" href="scriptable/tane-quote.js" target="_blank" rel="noopener">Show the script</a>
+    <a class="script-link" href="scriptable/tane-quote.js" target="_blank" rel="noopener">Show the script<span class="visually-hidden"> (opens a new tab)</span></a>
     <details class="widget-steps">
       <summary>How to set it up</summary>
-      <ol class="steps">
+      <ol role="list" class="steps">
         <li>Install <b>Scriptable</b> from the App Store (free).</li>
-        <li>Make a token just for the widget, in <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub's fine-grained tokens</a>: name <b>tane widget</b>, resource owner <b>syoon291</b>, Only select repositories › <b>tane-data</b>, Repository permissions › <b>Contents: Read-only</b>. It can only read.</li>
+        <li>Make a token just for the widget, in <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub's fine-grained tokens<span class="visually-hidden"> (opens a new tab)</span></a>: name <b>tane widget</b>, resource owner <b>syoon291</b>, Only select repositories › <b>tane-data</b>, Repository permissions › <b>Contents: Read-only</b>. It can only read.</li>
         <li>Tap <b>Copy the widget script</b>. In Scriptable tap +, paste, and name the script <b>tane quote</b>.</li>
         <li>Run it once (the play button) and paste the token. It stays in Scriptable's Keychain on this phone.</li>
         <li>Long-press the home screen › Edit › Add Widget › Scriptable, pick a size, then tap the widget and choose Script: <b>tane quote</b>. On the Lock Screen, use the rectangular size.</li>
@@ -179,7 +186,7 @@ async function renderSheet() {
   try { counts = countRecords(await dump(OWNER_STORES)); } catch {}
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   sheet().innerHTML = `
-    <div class="sheet-head"><h2 id="data-title">Data</h2>${closeBtn}</div>
+    <div class="sheet-head"><h2 id="data-title" tabindex="-1">Data</h2>${closeBtn}</div>
     <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
     ${switchSection(st)}
     ${librarySection(st)}
@@ -202,6 +209,7 @@ async function onLink(form) {
   await renderSheet();
   say(out.message, out.ok ? "good" : "bad");
   if (!out.ok) $("#token-input")?.focus();
+  else refocus("reload");
 }
 
 async function onAct(act) {
@@ -209,16 +217,19 @@ async function onAct(act) {
     say("Loading the library…");
     const out = await app.reload();
     await renderSheet();
+    refocus("reload");
     say(out.message, out.ok ? "good" : "bad");
   } else if (act === "unlink") {
     if (!confirm("Unlink this device from tane-data? The token is removed from this phone. The last loaded library stays until you link again.")) return;
     await app.unlink();
     await renderSheet();
+    refocus("unlink");
     say("Unlinked. The token is gone from this device.", "good");
   } else if (act === "sync-notes") {
     say("Syncing your notes…");
     const out = await app.mine.sync();
     await renderSheet();
+    refocus("sync-notes");
     say(out.message, out.ok ? "good" : "bad");
   } else if (act === "export") {
     const file = buildBackup(await dump(FILE_STORES));

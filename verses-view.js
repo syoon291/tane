@@ -79,10 +79,10 @@ export function versesSection(ix, mine, type, id, name) {
   if (!count && !b.rejected.length && type === "area") return "";
   const list = (items, bucket) => items.map((e) => verseItem(ix, e, type, id, name, bucket)).join("");
   const body = `
-    ${b.kept.length ? `<h4>Yours here</h4><ul class="verse-list">${list(b.kept, "kept")}</ul>` : ""}
-    ${b.suggested.length ? `<h4>Suggested</h4><p class="hint">Keep the ones that speak to this; set the others aside.</p><ul class="verse-list">${list(b.suggested, "suggested")}</ul>` : ""}
+    ${b.kept.length ? `<h4>Yours here</h4><ul role="list" class="verse-list">${list(b.kept, "kept")}</ul>` : ""}
+    ${b.suggested.length ? `<h4>Suggested</h4><p class="hint">Keep the ones that speak to this; set the others aside.</p><ul role="list" class="verse-list">${list(b.suggested, "suggested")}</ul>` : ""}
     ${!count ? `<p class="hint">No verse here yet. Add one that comes to mind.</p>` : ""}
-    ${b.rejected.length ? `<details class="verse-aside"><summary>Set aside (${b.rejected.length})</summary><ul class="verse-list">${list(b.rejected, "rejected")}</ul></details>` : ""}
+    ${b.rejected.length ? `<details class="verse-aside"><summary>Set aside (${b.rejected.length})</summary><ul role="list" class="verse-list">${list(b.rejected, "rejected")}</ul></details>` : ""}
     <button class="btn ghost verse-add" type="button" data-act="verse-add" data-type="${esc(type)}" data-id="${esc(id)}" data-label="${esc(name)}" aria-haspopup="dialog">+ Add a verse<span class="visually-hidden"> to ${esc(name)}</span></button>
     ${noticeLine(ix)}`;
   return `<details class="verses-take" data-keep-open="verses-${esc(id)}">
@@ -129,7 +129,7 @@ export function versesResults(ix, mine, filter, query = "") {
     if (filter === "shared") return `<p class="card empty">No verse ties two themes or ideas together yet. Look at All, or add a verse you know to a second theme.</p>`;
     return `<p class="card empty">None of yours yet. Keep a suggestion on a theme or idea, or add a verse.</p>`;
   }
-  return `<ul class="rows verse-rows">${list.map((v) => verseRow(ix, v)).join("")}</ul>`;
+  return `<ul role="list" class="rows verse-rows">${list.map((v) => verseRow(ix, v)).join("")}</ul>`;
 }
 
 // The default filter: Shared when a verse ties two things, else All.
@@ -147,7 +147,7 @@ export function versesHome(ix, mine, { filter = "shared", query = "" } = {}) {
     ${all.length ? `<div class="filters" role="group" aria-label="Show">${chips}</div>
     <div class="search"><label for="verses-q" class="visually-hidden">Search the verses</label><input id="verses-q" type="search" placeholder="Search verses, words, themes" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filter === "shared" && all.length ? `<p class="hint">Verses that tie two or more of your themes and ideas together: where they meet.</p>` : ""}
-    <div id="verses-results" aria-live="polite">${versesResults(ix, mine, filter, query)}</div>
+    <div id="verses-results">${versesResults(ix, mine, filter, query)}</div>
     ${noticeLine(ix)}`;
 }
 
@@ -185,8 +185,8 @@ export function versePage(key, ix, mine) {
     ${memo}
     <section class="block" aria-labelledby="ties-h">
       <h3 id="ties-h">Where it ties in <span class="count">${live.length}</span></h3>
-      ${live.length ? `<ul class="rows tie-rows" aria-labelledby="ties-h">${live.map((t) => tieRow(ix, v, t)).join("")}</ul>` : `<p class="hint">Not tied to a theme or idea. Add it from a theme's or idea's Verses section.</p>`}
-      ${aside.length ? `<details class="verse-aside"><summary>Set aside (${aside.length})</summary><ul class="rows tie-rows">${aside.map((t) => tieRow(ix, v, t)).join("")}</ul></details>` : ""}
+      ${live.length ? `<ul role="list" class="rows tie-rows" aria-labelledby="ties-h">${live.map((t) => tieRow(ix, v, t)).join("")}</ul>` : `<p class="hint">Not tied to a theme or idea. Add it from a theme's or idea's Verses section.</p>`}
+      ${aside.length ? `<details class="verse-aside"><summary>Set aside (${aside.length})</summary><ul role="list" class="rows tie-rows">${aside.map((t) => tieRow(ix, v, t)).join("")}</ul></details>` : ""}
     </section>
     <details class="col-manage verse-words-edit"${v.text ? "" : " open"}>
       <summary>${v.own?.text ? "Edit your words" : "Use your own words"}</summary>
@@ -226,7 +226,7 @@ export function reviewPage(ix, mine, session, mode = "letters") {
   const v = byKey.get(key);
   const text = v?.text ?? "";
   const retry = isRetry(session);
-  const hint = mode === "letters" ? `<p class="verse-letters" aria-label="First letters: ${esc(firstLetters(text))}">${esc(firstLetters(text))}</p>` : `<p class="hint">Say it from memory, then check.</p>`;
+  const hint = mode === "letters" ? `<p class="verse-letters"><span class="visually-hidden">First letters: </span>${esc(firstLetters(text))}</p>` : `<p class="hint">Say it from memory, then check.</p>`;
   return `${top}
     <p class="row-meta review-pos">${session.at + 1} of ${session.ids.length}${session.practice ? " · practice, nothing is moved" : retry ? " · one more try" : ""}</p>
     <article class="card review-card" aria-labelledby="review-ref">

@@ -68,3 +68,13 @@ test("each entry collapses with a real button; collapsed it is the You line and 
   // Only the chosen entries collapse.
   assert.match(shut, /data-id="note-1" aria-expanded="true"/);
 });
+
+test("an own idea's source note shows once even when it also links to the idea", () => {
+  const linked = notes.map((n) => (n.id === "note-1" ? { ...n, links: [...n.links, { to: "mine-1", type: "myIdea", kind: "builds on" }] } : n));
+  const html = renderMine(parseHash("#mine/idea/mine-1"), ix, mineOf(linked, ideas));
+  assert.equal(html.match(/id="fold-[^"]*note-1"/g)?.length, 1);
+  assert.match(html, /From your note/);
+  assert.match(html, /Builds on mine/);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+});

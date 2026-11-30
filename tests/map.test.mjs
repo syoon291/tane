@@ -105,7 +105,7 @@ test("Explore opens on the map: bubbles are links, with the toggle, filters and 
   assert.match(html, /data-act="map-show" data-id="untouched"/);
   assert.match(html, /<select id="map-folder">/);
   assert.match(html, /class="map-legend"/);
-  assert.doesNotMatch(html, /<ul class="rows"><li><a class="row" href="#explore\/area/);
+  assert.doesNotMatch(html, /<ul [^>]*class="rows"[^>]*><li><a class="row" href="#explore\/area/);
   // Theme level: ideas open their page (the back control lives in the navigation bar, nav.js).
   const theme = page("#explore/theme/theme-1a2b3c");
   assert.doesNotMatch(theme, /back-link/);
