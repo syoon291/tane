@@ -21,13 +21,13 @@ Wave 3: one idea a day from the library, with a quote, its video and a question,
 
 In order, the first that has something:
 
-1. **Go deeper**, every 4th day (`DEEPER_EVERY`, by day number): an idea the owner wrote about at least 21 days ago (`DEEPER_AFTER_DAYS`), the oldest writing first, not brought back in those 21 days.
+1. **Go deeper**, every 4th day (counted by day number): an idea the owner wrote about at least 21 days ago, the oldest writing first, not brought back in those 21 days.
 2. **Priority 1**: ideas marked P1, then the ideas of P1 themes, then of P1 areas (oldest mark first), not covered.
 3. **Not touched yet**: nothing written about it and not covered. One life area per day (the area turns with the day number and with each "Another"); inside it, ideas never opened first, then library order.
 4. **Go deeper** on any other day, when 2 and 3 are empty.
 5. **Anything**: never shown first, then the longest ago.
 
-An idea shown in the last 14 days (`RECENT_DAYS`) waits in steps 2 and 3. Themes in the `relatable` folder (`SKIP_FOLDERS`) never come up here but stay in Explore. "Another" picks again leaving out the day's `shown`; once every idea has been shown it starts over, skipping only the current one. The same day, library and owner data always give the same pick.
+An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatable` folder never come up here but stay in Explore. "Another" picks again leaving out the day's `shown`; once every idea has been shown it starts over, skipping only the current one. The same day, library and owner data always give the same pick.
 
 ## The screen (`today-view.js`)
 
