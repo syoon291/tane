@@ -20,7 +20,7 @@ test("an exported backup parses back", () => {
   const r = parseBackup(JSON.stringify(buildBackup({ notes: [note] }, now)));
   assert.equal(r.ok, true);
   assert.deepEqual(r.backup.stores.notes, [note]);
-  assert.deepEqual(countRecords(r.backup.stores), { notes: 1, myIdeas: 0, days: 0 });
+  assert.deepEqual(countRecords(r.backup.stores), { notes: 1, myIdeas: 0, days: 0, marks: 0, visits: 0 });
 });
 
 test("the file name is dated", () => {
@@ -42,12 +42,12 @@ test("rejects bad files with a message", () => {
 
 test("the delete tombstones travel in a backup, and a schema 1 file still imports", () => {
   const b = buildBackup({ notes: [], deleted: [{ id: 'notes:"n1"', store: "notes", key: "n1", at: "2026-11-21T10:00:00.000Z" }] });
-  assert.equal(b.schema, 2);
+  assert.equal(b.schema, SCHEMA);
   assert.equal(b.stores.deleted.length, 1);
   assert.ok(parseBackup(JSON.stringify(b)).ok);
   const old = parseBackup(JSON.stringify({ app: APP_ID, schema: 1, stores: { notes: [{ id: "n1", text: "x" }] } }));
   assert.ok(old.ok);
-  assert.deepEqual(countRecords({ notes: [{ id: 1 }], deleted: [{ id: 2 }] }), { notes: 1, myIdeas: 0, days: 0 });
+  assert.deepEqual(countRecords({ notes: [{ id: 1 }], deleted: [{ id: 2 }] }), { notes: 1, myIdeas: 0, days: 0, marks: 0, visits: 0 });
 });
 
 test("a record with bad text or links is refused", () => {

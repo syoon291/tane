@@ -2,8 +2,8 @@
 // dump, and parse/validate one before it replaces anything. Pure functions
 // (no DOM, no IndexedDB) so they run under `node --test` as well as in the browser.
 //
-// Only the owner's stores travel (FILE_STORES: notes, myIdeas, days and the
-// delete tombstones). The library is left out (it reloads from tane-data), and
+// Only the owner's stores travel (FILE_STORES: notes, myIdeas, days, marks,
+// visits and the delete tombstones). The library is left out (it reloads from tane-data), and
 // so is meta. The GitHub token lives in a separate device-only database
 // (db.js) that a backup never reads. The same file format is what notes sync
 // writes to tane-data app/latest.json.
@@ -11,9 +11,10 @@ import { TOMBSTONES } from "./merge.js";
 
 export const APP_ID = "tane";
 // Bump with DB_VERSION in db.js whenever the owner's stores change shape.
-// 2: the "deleted" section (tombstones). Schema 1 files still import.
-export const SCHEMA = 2;
-export const OWNER_STORES = ["notes", "myIdeas", "days"];
+// 2: the "deleted" section (tombstones). 3: "marks" and "visits" (progress.js).
+// Older files still import (they leave the stores they lack alone).
+export const SCHEMA = 3;
+export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits"];
 export const FILE_STORES = [...OWNER_STORES, TOMBSTONES];
 
 // dump: { storeName: [records...] }; anything but the owner's stores is dropped.
@@ -45,6 +46,10 @@ export function parseBackup(text) {
     if (records.some((r) => !validKey(r.id))) return { ok: false, error: `The "${name}" section has a record without a valid "id".` };
     // Text and links must have the shape the views read, or one bad record could blank the Mine tab.
     if ((name === "notes" || name === "myIdeas") && records.some((r) => typeof r.text !== "string")) return { ok: false, error: `The "${name}" section has a record without text.` };
+    // Marks and visits name the item they are about; the counts and priorities must be numbers.
+    if ((name === "marks" || name === "visits") && records.some((r) => typeof r.kind !== "string" || typeof r.itemId !== "string")) return { ok: false, error: `The "${name}" section has a record without its item.` };
+    if (name === "marks" && records.some((r) => ("priority" in r && ![0, 1, 2, 3].includes(r.priority)) || ("covered" in r && typeof r.covered !== "boolean"))) return { ok: false, error: `The "${name}" section has a bad priority or covered mark.` };
+    if (name === "visits" && records.some((r) => "openCount" in r && !(Number.isInteger(r.openCount) && r.openCount >= 0))) return { ok: false, error: `The "${name}" section has a bad open count.` };
     if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }

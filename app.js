@@ -17,6 +17,7 @@ import { initNoteSheet, openNewNote, editNote, editIdea } from "./note-sheet.js"
 import { buildExport, toMarkdown, exportFileName } from "./export.js";
 import { parentOf, barLabel } from "./nav.js";
 import { readFolds, writeFolds, setFolds } from "./collapse.js";
+import { routeItem, resolveItem, markId, saveScroll, scrollOf } from "./progress.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -30,7 +31,10 @@ let mine = createMine({ demo: true });
 // (for this visit only).
 const VIEW_KEY = "tane.exploreView";
 const readView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "map"; } catch { return "map"; } };
-state.map = { view: readView(), show: "all", folder: "" };
+// "Priority first" (list sorted, map emphasized) is remembered too.
+const PRIO_KEY = "tane.priorityFirst";
+const readPrio = () => { try { return localStorage.getItem(PRIO_KEY) === "1"; } catch { return false; } };
+state.map = { view: readView(), show: "all", folder: "", priorityFirst: readPrio() };
 // Collapsed entries and the collapsed "Your notes" section (collapse.js),
 // remembered on this device; a Set, so a background re-render keeps them.
 const storage = () => localStorage;
@@ -276,13 +280,49 @@ function noteOn(el) {
   openNewNote({ links: [{ type: el.dataset.type, to: el.dataset.id, kind: el.dataset.type === "myIdea" ? "builds on" : "about" }], context, promptId: el.dataset.prompt });
 }
 
-// After navigating, start at the top and move focus to the new heading so a
-// screen reader reads the new page.
-function navigated() {
+// ---------- progress: visits, Continue and scroll positions ----------
+
+// Record an open of the item on screen (only one that exists), for Continue,
+// Recent, Most visited and the "visited" mark. No re-render, no sync of its own.
+function trackOpen(route) {
+  const it = routeItem(route);
+  if (!it || state.failed || !resolveItem(state.index, mine.api(state.index), it.kind, it.id)) return;
+  mine.recordVisit(it.kind, it.id);
+}
+
+// Scroll positions, per item, on this device only (progress.js). Saved when
+// leaving a page; restored when it is reopened from Continue, Recent or Most visited.
+const scrollKey = (hash) => { const it = routeItem(parseHash(hash)); return it ? markId(it.kind, it.id) : null; };
+let resumeHref = null;
+
+// After navigating, start at the top (or, from Continue, where the owner left
+// off) and move focus to the new heading so a screen reader reads the new page.
+function navigated(e) {
+  if (e?.oldURL != null) saveScroll(storage, scrollKey(new URL(e.oldURL).hash), window.scrollY);
   render();
+  const route = parseHash(location.hash);
+  trackOpen(route);
   if (!reduceMotion()) view.querySelector(".map")?.classList.add("map-in");
-  window.scrollTo(0, 0);
+  const resume = resumeHref && resumeHref === location.hash ? scrollOf(storage, scrollKey(location.hash)) : 0;
+  resumeHref = null;
+  window.scrollTo(0, resume);
   view.querySelector("[data-focus]")?.focus({ preventScroll: true });
+}
+
+// Covered and priority, set on a page or in My queue.
+async function mark(el) {
+  const { kind, id } = el.dataset;
+  const name = resolveItem(state.index, mine.api(state.index), kind, id)?.title ?? "it";
+  const short = barLabel(name, 40);
+  if (el.dataset.act === "mark-covered") {
+    const on = el.getAttribute("aria-pressed") !== "true";
+    await mine.setMark(kind, id, { covered: on });
+    announce(on ? `Marked covered: ${short}.` : `No longer covered: ${short}.`);
+  } else {
+    const p = Number(el.dataset.value) || 0;
+    await mine.setMark(kind, id, { priority: p });
+    announce(p ? `Priority ${p}: ${short}.` : `No priority: ${short}.`);
+  }
 }
 
 // Tap a bubble on the map: zoom into it, then open its level.
@@ -303,11 +343,14 @@ function zoomInto(link, e) {
 function setMap(change, say) {
   Object.assign(state.map, change);
   if ("view" in change) { try { localStorage.setItem(VIEW_KEY, state.map.view); } catch { /* the choice lasts this visit */ } }
+  if ("priorityFirst" in change) { try { localStorage.setItem(PRIO_KEY, state.map.priorityFirst ? "1" : "0"); } catch { /* this visit only */ } }
   render();
   if (say) announce(say);
 }
 
 view.addEventListener("click", (e) => {
+  const resume = e.target.closest("a[data-resume]");
+  if (resume) resumeHref = resume.getAttribute("href");
   const zoom = e.target.closest("a[data-zoom]");
   if (zoom && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); zoomInto(zoom, e); return; }
   const el = e.target.closest("[data-act]");
@@ -317,6 +360,10 @@ view.addEventListener("click", (e) => {
   if (act === "reload") { el.disabled = true; app.reload(); }
   if (act === "note" || act === "reply") noteOn(el);
   if (act === "fold") fold([el.dataset.id], el.getAttribute("aria-expanded") === "true");
+  // A section that starts collapsed: its key in the folds means opened.
+  if (act === "unfold") fold([el.dataset.id], el.getAttribute("aria-expanded") !== "true");
+  if (act === "mark-covered" || act === "mark-priority") mark(el);
+  if (act === "priority-first") { const on = !state.map.priorityFirst; setMap({ priorityFirst: on }, on ? "Showing your priorities first." : "Showing everything in its usual order."); }
   if (act === "fold-all") {
     const keys = [...view.querySelectorAll('#mine-results [data-act="fold"]')].map((b) => b.dataset.id);
     fold(keys, el.dataset.id === "collapse");
@@ -344,8 +391,13 @@ view.addEventListener("input", (e) => {
 });
 $("#data-btn").addEventListener("click", () => openDataSheet());
 $("#note-btn").addEventListener("click", quickNote);
-// Leaving the app (switching away on the phone): send what is not synced yet.
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && mine.status.pending && mine.status.linked && navigator.onLine !== false) mine.sync(); });
+// Leaving the app (switching away on the phone): keep the scroll position and
+// send what is not synced yet.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "hidden") return;
+  saveScroll(storage, scrollKey(location.hash), window.scrollY);
+  if (mine.status.pending && mine.status.linked && navigator.onLine !== false) mine.sync();
+});
 // Back online: send what waited for the connection.
 window.addEventListener("online", () => { if (mine.status.pending && mine.status.linked) mine.sync(); });
 window.addEventListener("hashchange", navigated);
@@ -375,6 +427,7 @@ async function boot() {
     if (error) state.lastError = `The saved library could not be read (${error}). Tap Reload.`;
   }
   render();
+  trackOpen(parseHash(location.hash));
   if (!state.demo && state.linked && reloadDue(state.record?.loadedAt) && navigator.onLine !== false) app.reload();
   if (!state.failed) mine.autoSync();
 }

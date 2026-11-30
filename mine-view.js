@@ -7,6 +7,7 @@ import { esc, day } from "./ui.js";
 import { resolveLink, searchMine, sortNewest, KIND_LABEL, youLabel, mineHref, replyLink, isReply, isTakeType } from "./notes.js";
 import { plural } from "./library.js";
 import { NOTES_FOLD, firstLine } from "./collapse.js";
+import { queueSection } from "./progress-view.js";
 
 // mine: { notes, ideas, idea(id), note(id), about(type, id), folds? } (app.js
 // mineApi). folds (optional): the Set of collapsed keys (collapse.js).
@@ -124,6 +125,7 @@ export function minePage(ix, mine, { query = "", syncLine = "", filter = "all" }
   return `
     ${heading("Mine")}
     <p class="sub">Your own notes and ideas, newest first, kept apart from what the videos say.${total ? ` ${esc(plural(mine.ideas.length, "idea"))} · ${esc(plural(mine.notes.length, "note"))}.` : ""}</p>
+    ${queueSection(ix, mine)}
     ${total ? `<div class="search"><label for="mine-q" class="visually-hidden">Search what you wrote</label><input id="mine-q" type="search" placeholder="Search what you wrote" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filters}
     ${total ? `<div class="fold-all"><button class="link-btn" type="button" data-act="fold-all" data-id="collapse">Collapse all</button><button class="link-btn" type="button" data-act="fold-all" data-id="expand">Expand all</button></div>` : ""}
