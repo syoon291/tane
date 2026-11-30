@@ -662,6 +662,7 @@ function sayMatches(out, query, items) {
   clearTimeout(searchSay);
   if (!query.trim()) return;
   searchSay = setTimeout(() => {
+    if (!out.isConnected) return; // the page changed meanwhile
     const n = out.querySelectorAll(items).length;
     announce(n ? `${n} ${n === 1 ? "match" : "matches"}.` : "No matches.");
   }, 700);
