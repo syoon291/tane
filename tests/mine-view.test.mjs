@@ -55,3 +55,16 @@ test("an own idea's page: what it grew from, its note, what builds on it", () =>
   // Works with no library loaded.
   assert.match(renderMine(parseHash("#mine/idea/mine-1"), null, mineOf(notes, ideas)), /Not in the library on this device/);
 });
+
+test("each entry collapses with a real button; collapsed it is the You line and its first line", () => {
+  const open = renderMine(parseHash("#mine"), ix, mineOf(notes, ideas), {});
+  assert.match(open, /<button class="fold-head" type="button" data-act="fold" data-id="note-2" aria-expanded="true" aria-controls="fold-note-2">/);
+  assert.match(open, /<div class="fold-body" id="fold-note-2">/);
+  assert.match(open, /data-act="fold-all" data-id="collapse"/);
+  const shut = renderMine(parseHash("#mine"), ix, { ...mineOf(notes, ideas), folds: new Set(["note-2", "mine-1"]) }, {});
+  assert.match(shut, /data-id="note-2" aria-expanded="false"/);
+  assert.match(shut, /<div class="fold-body" id="fold-note-2" hidden>/);
+  assert.match(shut, /data-id="mine-1" aria-expanded="false"[\s\S]*?Your idea[\s\S]*?<span class="fold-sum">My idea<\/span>/);
+  // Only the chosen entries collapse.
+  assert.match(shut, /data-id="note-1" aria-expanded="true"/);
+});

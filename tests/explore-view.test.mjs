@@ -103,3 +103,19 @@ test("area and theme pages show Your notes only when there are some", () => {
   const mine = mineOf([note("n1", "On the theme", [{ to: "theme-1a2b3c", type: "theme", kind: "about" }])]);
   assert.match(page("#explore/theme/theme-1a2b3c", mine), /mine-section[\s\S]*On the theme/);
 });
+
+test("Your notes collapses as a whole to 'Your notes (N)', and each note on its own", () => {
+  const notes = [note("n1", "First line\nmore", [{ to: "idea-0a1b01", type: "idea", kind: "about" }]), note("n2", "Other", [{ to: "idea-0a1b01", type: "idea", kind: "about" }])];
+  const open = page("#explore/idea/idea-0a1b01", mineOf(notes));
+  assert.match(open, /<h3 id="mine-h"><button class="fold-title" type="button" data-act="fold" data-id="your-notes" aria-expanded="true" aria-controls="mine-body"><span>Your notes <span class="count">\(2\)<\/span>/);
+  assert.match(open, /<div class="fold-body" id="mine-body">/);
+  const shut = page("#explore/idea/idea-0a1b01", { ...mineOf(notes), folds: new Set(["your-notes", "n1"]) });
+  assert.match(shut, /data-id="your-notes" aria-expanded="false"/);
+  assert.match(shut, /<div class="fold-body" id="mine-body" hidden>/);
+  assert.match(shut, /data-id="n1" aria-expanded="false"[\s\S]*?<span class="fold-sum">First line<\/span>/);
+});
+
+test("the large title comes first, then the breadcrumb under it", () => {
+  const html = page("#explore/idea/idea-0a1b01");
+  assert.ok(html.indexOf("data-focus") < html.indexOf('class="crumbs"'));
+});

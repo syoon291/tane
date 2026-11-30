@@ -42,6 +42,13 @@ const FLOORS = [
   ["claude", ["claude-soft"], 4.5],
   ["claude-ink", ["claude"], 4.5],
   ["muted", ["claude-soft"], 4.5],
+  // iOS components: a pressed row, the selected segment, the bars' material
+  // (the back control and the tab labels sit on it), the rows' chevron.
+  ["ink", ["pressed", "seg-on", "bar"], 7],
+  ["muted", ["pressed", "bar"], 4.5],
+  ["accent", ["bar"], 4.5],
+  ["mine", ["bar"], 4.5],
+  ["chevron", ["surface"], 3],
   ["line", ["bg", "surface"], 1.25],
   ["surface", ["bg"], 1.03],
 ];

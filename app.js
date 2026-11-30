@@ -15,6 +15,8 @@ import { createMine } from "./mine-store.js";
 import { contextFor, replyLinks, isTakeType } from "./notes.js";
 import { initNoteSheet, openNewNote, editNote, editIdea } from "./note-sheet.js";
 import { buildExport, toMarkdown, exportFileName } from "./export.js";
+import { parentOf, barLabel } from "./nav.js";
+import { readFolds, writeFolds, setFolds } from "./collapse.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -29,6 +31,12 @@ let mine = createMine({ demo: true });
 const VIEW_KEY = "tane.exploreView";
 const readView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "map"; } catch { return "map"; } };
 state.map = { view: readView(), show: "all", folder: "" };
+// Collapsed entries and the collapsed "Your notes" section (collapse.js),
+// remembered on this device; a Set, so a background re-render keeps them.
+const storage = () => localStorage;
+const folds = readFolds(storage);
+// The owner's content as the views get it: the store's api plus the folds.
+const mineApi = () => ({ ...mine.api(state.index), folds });
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function useLibrary(data) {
@@ -167,7 +175,7 @@ function render() {
   // An opened "Claude's take" stays open through a re-render of the same page.
   const opened = new Set([...view.querySelectorAll("details[data-keep-open][open]")].map((d) => d.dataset.keepOpen));
   const route = parseHash(location.hash);
-  const api = mine.api(state.index);
+  const api = mineApi();
   if (state.failed) {
     view.innerHTML = `<h2 class="page-title" tabindex="-1" data-focus>Something went wrong</h2><div class="card"><p>${esc(state.failed)}</p></div>`;
   } else if (route.tab === "mine") {
@@ -183,11 +191,54 @@ function render() {
   }
   $("#note-btn").hidden = !!state.failed;
   document.title = titleFor();
+  updateNav(route);
   if (keep) {
     const el = view.querySelector(keep);
     el?.focus({ preventScroll: true });
     if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret);
   }
+}
+
+// ---------- the navigation bar ----------
+
+// The back control (a real link to the parent level, or the brand at the top
+// of a tab) and the compact title, which shows once the large title (the h2)
+// scrolls under the bar.
+function updateNav(route) {
+  const p = state.failed ? null : parentOf(route, state.index);
+  const back = $("#nav-back");
+  back.hidden = !p;
+  $("#nav-brand").hidden = !!p;
+  if (p) {
+    back.setAttribute("href", p.href);
+    back.setAttribute("aria-label", `Back to ${p.label}`);
+    $("#nav-back-label").textContent = barLabel(p.label);
+  }
+  const h = view.querySelector("h2[data-focus]");
+  $("#nav-title").textContent = barLabel(h?.textContent ?? "", 24);
+  watchTitle(h);
+}
+
+let titleWatch = null;
+function watchTitle(h) {
+  const bar = $("#navbar");
+  titleWatch?.disconnect();
+  titleWatch = null;
+  if (!h || !("IntersectionObserver" in window)) { bar.classList.toggle("scrolled", !h ? false : window.scrollY > 40); return; }
+  const top = bar.offsetHeight;
+  titleWatch = new IntersectionObserver(([e]) => {
+    bar.classList.toggle("scrolled", !e.isIntersecting && e.boundingClientRect.top < top);
+  }, { rootMargin: `-${top}px 0px 0px 0px` });
+  titleWatch.observe(h);
+}
+
+// Collapse or expand one of the owner's entries, the "Your notes" section, or
+// (Mine) every entry shown. Remembered on the device; a re-render keeps focus
+// on the same button.
+function fold(keys, folded) {
+  setFolds(folds, keys, folded);
+  writeFolds(storage, folds);
+  render();
 }
 
 let toastTimer = null;
@@ -265,6 +316,12 @@ view.addEventListener("click", (e) => {
   if (act === "link") openDataSheet(true);
   if (act === "reload") { el.disabled = true; app.reload(); }
   if (act === "note" || act === "reply") noteOn(el);
+  if (act === "fold") fold([el.dataset.id], el.getAttribute("aria-expanded") === "true");
+  if (act === "fold-all") {
+    const keys = [...view.querySelectorAll('#mine-results [data-act="fold"]')].map((b) => b.dataset.id);
+    fold(keys, el.dataset.id === "collapse");
+    announce(el.dataset.id === "collapse" ? "Collapsed everything." : "Expanded everything.");
+  }
   if (act === "mine-filter") { state.mineFilter = el.dataset.id; render(); }
   if (act === "edit-note") editNote(el.dataset.id);
   if (act === "edit-idea") editIdea(el.dataset.id);
@@ -283,7 +340,7 @@ view.addEventListener("input", (e) => {
   if (e.target.id !== "mine-q") return;
   state.mineQuery = e.target.value;
   const out = $("#mine-results");
-  if (out) out.innerHTML = mineResults(state.index, mine.api(state.index), state.mineQuery, state.mineFilter);
+  if (out) out.innerHTML = mineResults(state.index, mineApi(), state.mineQuery, state.mineFilter);
 });
 $("#data-btn").addEventListener("click", () => openDataSheet());
 $("#note-btn").addEventListener("click", quickNote);
