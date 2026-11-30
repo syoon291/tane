@@ -476,7 +476,7 @@ async function gradeVerse(got) {
   // Practice and a second try in the same review move nothing.
   state.verses.session = answer(s, got);
   if (!s.practice && !isRetry(s)) await mine.gradeCard(key, got);
-  else render();
+  render(); // also when the card is gone (deleted on another phone), so the review moves on
   focusReview(state.verses.session.at >= state.verses.session.ids.length ? "#done-h" : "#review-ref");
 }
 

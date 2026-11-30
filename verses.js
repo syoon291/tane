@@ -114,7 +114,7 @@ export function resolveTarget(ix, type, id) {
 //    own (myVerses record or null), card (or null),
 //    ties: [{ type, id, why, suggested, choice }]   every tie, rejected ones too
 //    targets: the ties that count (not rejected)
-//    kept: the owner kept or added it somewhere (or has a card or own words)
+//    kept: the owner kept or added it somewhere (or has a card, own words, or added it by hand)
 //    shared: it ties two or more themes or ideas together }]
 // mine: { myVerses, ties, cards } (records). Order: the library's, then the owner's.
 export function allVerses(ix, mine = {}) {
@@ -149,7 +149,7 @@ export function allVerses(ix, mine = {}) {
     list.push({
       key: v.key, reference: o?.reference || v.reference, text, textSource: o?.text ? "you" : v.modelText ? "model" : "",
       libraryId: v.libraryId, own: o, card, ties, targets,
-      kept: !!o || !!card || ties.some((t) => t.choice === "kept" || t.choice === "added"),
+      kept: !!(o && (o.text || !v.libraryId)) || !!card || ties.some((t) => t.choice === "kept" || t.choice === "added"),
       shared: targets.length >= 2,
     });
   }
