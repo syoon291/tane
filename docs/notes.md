@@ -36,9 +36,11 @@ In the sheet: the text, the links (each with a kind select and a remove button; 
 
 ## Mine tab (`mine-view.js`)
 
-- The "My queue" section sits at the top, above "Your ideas" ([progress.md](progress.md#screens-progress-viewjs-html-strings)).
+- The "My queue" section sits at the top, then "Collections" ([collections.md](collections.md)), above "Your ideas" ([progress.md](progress.md#screens-progress-viewjs-html-strings)).
 - `#mine`: "Your ideas" then "Notes", newest first, each with "You · <date>", its text and its links (tap to jump to the source idea); filters Everything / Replies to Claude (`aria-pressed` chips; replies are notes and own ideas with a take link); search over the owner's words and the names of what they link to (`searchMine`; only the results redraw so the box keeps focus); the sync line; Export.
 - Collapsing: every note and own idea card (in Mine, in "Your notes", on an own idea's page) has a head button (`aria-expanded`, `aria-controls`) that collapses it to its "You · <date>" line and the first line of its words (`firstLine`, ellipsized), and expands it again. Mine also has Collapse all / Expand all (the entries shown). Entries start expanded.
+- `#mine/collection/<id>`: one collection ([collections.md](collections.md)).
+- Note cards have "+ Collect" beside Edit; an own idea's page has the collect line under its label.
 - `#mine/idea/<id>`: an own idea: what it grew from, the note it came from, notes and ideas building on it, Edit, "Write a note on it".
 - Mine works without a library loaded (links then read "Not in the library on this device").
 
@@ -48,8 +50,8 @@ The "Your notes" section on area, theme, idea and discussion pages collapses as 
 
 ## Export (`export.js`)
 
-Export Markdown / Export JSON on Mine: every note and own idea, newest first, with each link's id, type, kind and the current text of its target (`source: true` for library items), the question a note answers, and `fromNote`/`ideaId`. A reply carries `replyTo`: the take it answers with Claude's words (`verdict`, `take`, `better`, `question`, and `on` for a perspective's item or `title` and `sides` for a discussion), or `missing: true` when the take is no longer in the library; the Markdown quotes them as "Claude …", apart from the owner's words. `{ app: "tane-export", v: 1, … }`. For reading on the computer (a later review skill); the app never analyzes anything.
+Export Markdown / Export JSON on Mine: every note and own idea, newest first, with each link's id, type, kind and the current text of its target (`source: true` for library items), the question a note answers, and `fromNote`/`ideaId`. A reply carries `replyTo`: the take it answers with Claude's words (`verdict`, `take`, `better`, `question`, and `on` for a perspective's item or `title` and `sides` for a discussion), or `missing: true` when the take is no longer in the library; the Markdown quotes them as "Claude …", apart from the owner's words. Each collection with its items, and each entry's collection names (`collections`; Markdown: "## My collections" and "In your collections: …"). `{ app: "tane-export", v: 1, … }`. For reading on the computer (a later review skill); the app never analyzes anything.
 
 ## Store and demo (`mine-store.js`)
 
-Loads `notes`, `myIdeas`, `marks`, `visits` and `days`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync (passing the visits and days resolvers). `setMark` and `recordVisit` write progress records ([progress.md](progress.md#when-things-are-written)); `saveDay` writes Today's pick quietly, like a visit ([today.md](today.md)). In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.
+Loads `notes`, `myIdeas`, `marks`, `visits`, `days`, `collections` and `collectionItems`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync (passing the visits and days resolvers). `setMark` and `recordVisit` write progress records ([progress.md](progress.md#when-things-are-written)); `saveDay` writes Today's pick quietly, like a visit ([today.md](today.md)). In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.

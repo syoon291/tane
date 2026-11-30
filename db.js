@@ -5,9 +5,9 @@
 import { TOMBSTONES, tombstoneId, withTombstones } from "./merge.js";
 
 export const DB_NAME = "tane";
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
-export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", [TOMBSTONES]: "id" };
+export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", collections: "id", collectionItems: "id", [TOMBSTONES]: "id" };
 
 // UPGRADES[n] moves a database from version n to n+1.
 export const UPGRADES = [
@@ -37,6 +37,13 @@ export const UPGRADES = [
     // last open, open count). Both are owner stores: backed up and synced.
     db.createObjectStore("marks", { keyPath: KEY_PATHS.marks });
     db.createObjectStore("visits", { keyPath: KEY_PATHS.visits });
+  },
+  (db) => {
+    // v4 (wave 4, collections; collections.js has the record shapes): the
+    // owner's collections and, one record per item in one, their memberships.
+    // Both are owner stores: backed up and synced.
+    db.createObjectStore("collections", { keyPath: KEY_PATHS.collections });
+    db.createObjectStore("collectionItems", { keyPath: KEY_PATHS.collectionItems });
   },
 ];
 

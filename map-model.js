@@ -13,6 +13,7 @@
 // at the area and theme levels) and mine (an own idea to what it grew from).
 import { hrefFor } from "./router.js";
 import { mineHref } from "./notes.js";
+import { collectionFilter } from "./collections.js";
 
 // The map's "Show" filter. Labels are the owner's words.
 export const SHOW = { all: "All", written: "I've written about", untouched: "Not yet touched", mine: "My ideas only" };
@@ -62,9 +63,12 @@ function targetsOf(rec, ix) {
 
 // One level of the map. level: "areas" | "area" | "theme"; id: the area or
 // theme. mine: the owner's content (mine-store.js api) or null.
+// collection: "" (all), a collection id, or "none" (in no collection yet;
+// collections.js collectionFilter).
 // Returns { nodes, edges } (no positions; see layout()).
-export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}) {
+export function mapModel(level, id, ix, mine, { show = "all", folder = "", collection = "" } = {}) {
   if (!SHOW[show]) show = "all";
+  const col = collectionFilter(collection, mine?.collections, mine?.members, ix);
   const about = (type, k) => (mine ? mine.about(type, k) : { notes: [], ideas: [] });
   const wroteCache = new Map();
   const wrote = (type, k) => {
@@ -74,7 +78,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}
   };
   const inFolder = (themeId) => !folder || ix.folderOf(themeId) === folder;
   const passIdea = (i) => {
-    if (!inFolder(i.themeId)) return false;
+    if (!inFolder(i.themeId) || !col.idea(i.id)) return false;
     if (show === "written") return wrote("idea", i.id).all > 0;
     if (show === "untouched") return wrote("idea", i.id).all === 0;
     if (show === "mine") return wrote("idea", i.id).ideas > 0;
@@ -94,7 +98,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}
     const rows = ix.areas.map((a) => {
       const themes = ix.themesOf(a.id).filter((t) => inFolder(t.id));
       const count = themes.reduce((s, t) => s + passing(t.id).length, 0);
-      const show0 = (show === "all" && !folder) || (themes.length && (direct("area", a.id) || themes.some((t) => direct("theme", t.id))));
+      const show0 = (show === "all" && !folder && !col.active) || (themes.length && (direct("area", a.id) || themes.some((t) => direct("theme", t.id))));
       return { a, themes, count, visible: count > 0 || show0 };
     }).filter((r) => r.visible);
     const max = Math.max(1, ...rows.map((r) => r.count));
@@ -104,7 +108,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}
     nodeOfIdea = (i) => { const { area } = ix.parentsOf(i.id); return area && byId.has(area.id) ? area.id : null; };
   } else if (level === "area") {
     const themes = ix.themesOf(id).filter((t) => inFolder(t.id));
-    const rows = themes.map((t) => ({ t, count: passing(t.id).length })).filter((r) => r.count > 0 || (show === "all") || direct("theme", r.t.id));
+    const rows = themes.map((t) => ({ t, count: passing(t.id).length })).filter((r) => r.count > 0 || (show === "all" && !col.active) || direct("theme", r.t.id));
     const max = Math.max(1, ...rows.map((r) => r.count));
     for (const { t, count } of rows) {
       add({ id: t.id, kind: "theme", label: t.name, sub: n(count, "idea"), count, r: sizeFor(count, max, 32, 56), href: hrefFor("theme", t.id), wrote: wrote("theme", t.id).all, extra: `from ${n(ix.themeStats(t.id).videos, "video")}` });
@@ -155,6 +159,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}
   // still shows, on its own.
   if (mine && show !== "untouched") {
     for (const m of mine.ideas || []) {
+      if (!col.myIdea(m.id)) continue;
       const tg = targetsOf(m, ix);
       const to = new Set();
       for (const k of tg.ideas) { const node = nodeOfIdea(ix.idea(k)); if (node) to.add(node); }
@@ -164,7 +169,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "" } = {}
       } else if (level === "area") {
         for (const k of tg.themes) if (byId.has(k)) to.add(k);
       }
-      const here = level === "areas" ? !(m.links || []).some((l) => l.type !== "myIdea") && !folder : level === "area" ? tg.areas.has(id) : tg.themes.has(id);
+      const here = level === "areas" ? (!(m.links || []).some((l) => l.type !== "myIdea") || col.active) && !folder : level === "area" ? tg.areas.has(id) : tg.themes.has(id);
       if (!to.size && !here) continue;
       add({ id: m.id, kind: "mine", label: m.text, count: 0, r: 11, href: mineHref(m.id), wrote: 0, extra: "your idea" });
       for (const k of to) edges.push({ from: m.id, to: k, kind: "mine", count: 1 });

@@ -602,3 +602,35 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .today-wrote { color: var(--mine); font-weight: 600; }
 .today-before { margin-top: 20px; }
 .today-before .mine-list { margin-top: 8px; }
+
+/* ---------- collections (wave 4: collections-view.js, collect-sheet.js, Mine) ----------
+   The owner's own folders: --mine, like every mark the owner makes. */
+.item-btns { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.link-btn.collect-on { display: inline-flex; align-items: center; flex: none; margin: 0; padding: 8px 10px; color: var(--mine); font-size: 15px; white-space: nowrap; }
+.card-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.card-acts .link-btn.mine-edit { margin: 0; }
+.card-acts .queue-check.remove { margin-right: 0; }
+.collect-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 14px; }
+.collect-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.col-chips { display: contents; list-style: none; }
+.col-chips li { display: inline-flex; }
+.col-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: var(--mine-soft); color: var(--mine); font: 600 15px/1.2 var(--sans); text-decoration: none; }
+.col-chip:active { opacity: .7; }
+.collections-section .new-col { margin-top: 8px; width: 100%; border-color: var(--mine); color: var(--mine); }
+.col-coverage { margin: 8px 16px 0; font-size: 14px; }
+.col-coverage .link-btn { display: inline; min-height: 0; margin: 0; padding: 12px 2px; color: var(--mine); font-size: 14px; }
+.mine-eyebrow { color: var(--mine); }
+.collection-page h3 { margin-top: 22px; }
+.col-manage { margin-top: 28px; padding: 4px 14px; border-radius: var(--radius); background: var(--surface); }
+.col-manage summary { min-height: 44px; display: flex; align-items: center; color: var(--mine); font-weight: 600; cursor: pointer; }
+.col-form { display: grid; gap: 8px; margin: 8px 0; }
+.col-form label, .col-picks legend { font-weight: 600; font-size: 15px; }
+.col-form input { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--mine); background: var(--bg); color: var(--ink); font: 17px/1.3 var(--sans); }
+.collect-for { display: grid; gap: 2px; margin: 4px 0 8px; font: 400 16px/1.4 var(--serif); }
+.collect-for .eyebrow { margin: 0; font-family: var(--sans); }
+.col-picks { margin: 8px 0 4px; padding: 0; border: 0; }
+.col-picks ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.col-picks li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.col-picks input { width: 22px; height: 22px; flex: none; accent-color: var(--mine); }
+.col-picks label { flex: 1; display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; }
+#collect-sheet > .btn.ghost { width: 100%; margin-top: 8px; }

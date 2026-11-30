@@ -15,7 +15,7 @@ tane (種, "seed") is an installable, offline-capable web app (PWA) for a phone,
 
 Two kinds of content are always kept apart: **source** content (the library, read-only) and **mine** (what the owner writes: notes, own ideas, days; phase 2). They live in different stores, travel differently (the library never enters a backup; the owner's stores never come from the library) and look different (the `--mine` accent and the separate "Your notes" section).
 
-Built so far: the app shell, the store, linking to tane-data and loading the library, Explore as a drill-down list with breadcrumbs and idea pages, the made-up demo library, and JSON backup (phase 1); the "+" quick note on every screen, editing links, the Mine tab, own ideas, the export, and notes sync to tane-data `app/latest.json` (phase 2); the interactive map as Explore's main view, with filters and the list as a toggle (3); the iPhone (Apple HIG) look with a navigation bar and back control on every level, and collapsible entries (wave 1); progress and resume, with covered marks, priorities, a Continue card and a queue (wave 2); Today, the daily idea and its rotation, where the app opens (wave 3). Next: collections (wave 4). The product plan lives in the owner's knowledge hub, not here.
+Built so far: the app shell, the store, linking to tane-data and loading the library, Explore as a drill-down list with breadcrumbs and idea pages, the made-up demo library, and JSON backup (phase 1); the "+" quick note on every screen, editing links, the Mine tab, own ideas, the export, and notes sync to tane-data `app/latest.json` (phase 2); the interactive map as Explore's main view, with filters and the list as a toggle (3); the iPhone (Apple HIG) look with a navigation bar and back control on every level, and collapsible entries (wave 1); progress and resume, with covered marks, priorities, a Continue card and a queue (wave 2); Today, the daily idea and its rotation, where the app opens (wave 3); collections, the owner's own folders for ideas, videos, quotes and notes, in Mine and as a map filter (wave 4). The product plan lives in the owner's knowledge hub, not here.
 
 ## System Overview
 
@@ -25,11 +25,12 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 | App logic | `app.js`, `router.js`, `ui.js`, `nav.js` | Boot, library choice (demo or cached), hash routing, rendering, focus on navigation, the navigation bar's back control (`nav.js`: each screen's parent). See [frontend.md](frontend.md) |
 | Notes and Mine | `notes.js`, `mine-view.js`, `mine-store.js`, `note-sheet.js`, `export.js`, `collapse.js` | The owner's notes and own ideas: the "+" note sheet, the Mine tab, the export, the owner's store, collapsed entries remembered on the device. See [notes.md](notes.md) |
 | Today | `today.js`, `today-view.js` | The day's idea: the rotation (priority 1, untouched ideas by area, "go deeper"), the saved day record, the Today screen. See [today.md](today.md) |
+| Collections | `collections.js`, `collections-view.js`, `collect-sheet.js` | The owner's own folders: records and the map filter (pure), the collect line and "+ Collect" buttons, the collect sheet. See [collections.md](collections.md) |
 | Progress | `progress.js`, `progress-view.js` | Covered marks and priorities set by hand, visits kept by the app, the Continue card, Recent and most visited, the Mine queue, scroll positions (pure logic and HTML strings). See [progress.md](progress.md) |
 | Explore | `explore-view.js`, `map-view.js`, `map-model.js` | The drill-down screens (areas, area, theme, idea) as HTML strings; the zoomable map (SVG, its filters and force layout), with the list as a toggle. See [frontend.md](frontend.md#explore) |
 | Library | `library.js`, `demo/library.json` | Library schema check, normalization and the index (pure, unit-tested); the made-up demo library. See [library.md](library.md) |
 | Link to tane-data | `sync.js`, `merge.js`, `data-view.js` | GitHub Contents API (pure, mocked in tests): library reads, the notes' merging sync; the Data sheet (token, Reload, Unlink, notes sync, backup). See [sync.md](sync.md) |
-| Store and backup | `db.js`, `backup.js` | IndexedDB `tane` (meta, library, notes, myIdeas, days, marks, visits, deleted) and the device-only `tane-device` (token); backup build/parse. See [data-flow.md](data-flow.md) |
+| Store and backup | `db.js`, `backup.js` | IndexedDB `tane` (meta, library, notes, myIdeas, days, marks, visits, collections, collectionItems, deleted) and the device-only `tane-device` (token); backup build/parse. See [data-flow.md](data-flow.md) |
 | Offline | `sw.js` | Service worker: precache the shell, network first. See [deployment.md](deployment.md) |
 | Look | `styles.css`, `icons/` | Design tokens (light and dark), components, the seed icon. See [design-system.md](design-system.md) |
 | Tooling | `scripts/`, `tests/`, `.github/workflows/pages.yml` | The fast check, contrast floors, icon generator; unit tests; CI and Pages deploy. See [local-dev.md](local-dev.md) |
@@ -42,6 +43,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 - [library.md](library.md) - the library file format and the index
 - [notes.md](notes.md) - notes, own ideas, the "+" sheet, the Mine tab, the export
 - [today.md](today.md) - Today: the daily idea, its rotation and the day record
+- [collections.md](collections.md) - collections: records, the collect sheet, Mine, the map filter
 - [progress.md](progress.md) - marks, priorities, visits, Continue, the queue, Priority first
 - [data-flow.md](data-flow.md) - stores, what travels where, backup
 - [sync.md](sync.md) - linking to tane-data, errors, CSP

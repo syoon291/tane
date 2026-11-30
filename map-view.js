@@ -7,6 +7,7 @@
 import { esc } from "./ui.js";
 import { SHOW, MAP_WIDTH, foldersOf, mapModel, layout, wrapLines } from "./map-model.js";
 import { marksLabel } from "./progress-view.js";
+import { NOT_COLLECTED } from "./collections.js";
 
 const KIND_TITLE = { supports: "Supports", contradicts: "Contradicts", extends: "Builds on" };
 
@@ -38,14 +39,20 @@ function marksSvg(m, node, x, y) {
   return out;
 }
 
-// The filters: what to show, and which saved-video folder.
-export function mapFilters(ix, { show = "all", folder = "" } = {}) {
+// The filters: what to show, which saved-video folder, and (beside it) which
+// of the owner's collections, or what is in none yet. mine: the owner's content.
+export function mapFilters(ix, { show = "all", folder = "", collection = "" } = {}, mine = null) {
   const chips = Object.entries(SHOW).map(([k, label]) => `<button class="chip${k === "mine" ? " chip-mine" : ""}" type="button" data-act="map-show" data-id="${k}" aria-pressed="${show === k}">${esc(label)}</button>`).join("");
   const folders = foldersOf(ix);
   const pick = folders.length > 1 ? `<label class="folder-pick"><span>Folder</span>
       <select id="map-folder"><option value="">All folders</option>${folders.map((f) => `<option value="${esc(f)}"${f === folder ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>
     </label>` : "";
-  return `<div class="map-filters" role="group" aria-label="Filter the map">${chips}${pick}</div>`;
+  const cols = mine?.collections ?? [];
+  const known = collection === NOT_COLLECTED || cols.some((c) => c.id === collection);
+  const colPick = cols.length ? `<label class="folder-pick col-pick-map"><span>Collection</span>
+      <select id="map-collection"><option value="">All collections</option>${cols.map((c) => `<option value="${esc(c.id)}"${known && c.id === collection ? " selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="${NOT_COLLECTED}"${collection === NOT_COLLECTED ? " selected" : ""}>Not in a collection yet</option></select>
+    </label>` : "";
+  return `<div class="map-filters" role="group" aria-label="Filter the map">${chips}${pick}${colPick}</div>`;
 }
 
 const tspans = (lines, x, y0, lh) => lines.map((l, k) => `<tspan x="${x}" y="${(y0 + k * lh).toFixed(1)}">${esc(l)}</tspan>`).join("");
@@ -114,8 +121,8 @@ function legend(model, mine) {
 // level: "areas" | "area" | "theme"; name: what the map is of, for screen readers.
 export function mapSection(level, id, ix, mine, filter = {}, name = "areas") {
   const model = mapModel(level, id, ix, mine, filter);
-  const filters = mapFilters(ix, filter);
-  const filtered = (filter.show && filter.show !== "all") || filter.folder;
+  const filters = mapFilters(ix, filter, mine);
+  const filtered = (filter.show && filter.show !== "all") || filter.folder || (filter.collection && (filter.collection === NOT_COLLECTED || mine?.collections?.some((c) => c.id === filter.collection)));
   if (!model.nodes.length) {
     return `${filters}<div class="card empty map-empty"><p>${filtered ? "Nothing here matches these filters." : "Nothing to show here yet."}</p>${filtered ? `<button class="btn ghost" type="button" data-act="map-reset">Show everything</button>` : ""}</div>`;
   }

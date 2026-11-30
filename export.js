@@ -8,6 +8,7 @@
 // as `source` (and is quoted in the Markdown). A reply to Claude's take
 // carries that take under `replyTo`, Claude's words kept apart from the owner's.
 import { resolveLink, sortNewest, KIND_LABEL, replyLink } from "./notes.js";
+import { sortCollections, membersOf, resolveMember } from "./collections.js";
 
 export const EXPORT_ID = "tane-export";
 export const EXPORT_VERSION = 1;
@@ -35,11 +36,19 @@ function replyOut(rec, ix) {
   };
 }
 
-// stores: { notes, myIdeas } from the owner's store. ix: the library index or null.
+// stores: { notes, myIdeas, collections?, collectionItems? } from the owner's
+// store. ix: the library index or null. Each collection lists what is in it
+// (with the current text of each item); each note and own idea names the
+// collections it is in.
 export function buildExport(stores, ix, now = new Date()) {
   const myIdeas = stores?.myIdeas ?? [];
   const byId = new Map(myIdeas.map((m) => [m.id, m]));
-  const mine = { idea: (id) => byId.get(id) ?? null };
+  const notesById = new Map((stores?.notes ?? []).map((n) => [n.id, n]));
+  const mine = { idea: (id) => byId.get(id) ?? null, note: (id) => notesById.get(id) ?? null };
+  const cols = sortCollections(stores?.collections ?? []);
+  const members = stores?.collectionItems ?? [];
+  const colNames = new Map(cols.map((c) => [c.id, c.name]));
+  const inCols = (type, id) => members.filter((m) => m.type === type && m.itemId === id && colNames.has(m.collectionId)).map((m) => colNames.get(m.collectionId)).sort();
   const promptText = (id) => {
     if (!ix || !id) return null;
     for (const i of ix.activeIdeas()) { const p = i.prompts.find((x) => x.id === id); if (p) return p.text; }
@@ -50,11 +59,15 @@ export function buildExport(stores, ix, now = new Date()) {
     v: EXPORT_VERSION,
     exportedAt: now.toISOString(),
     library: ix ? { generatedAt: ix.generatedAt || null } : null,
-    myIdeas: sortNewest(myIdeas).map((m) => ({ id: m.id, text: m.text, createdAt: m.createdAt, editedAt: m.editedAt ?? null, fromNote: m.fromNote ?? null, links: linksOut(m, ix, mine), replyTo: replyOut(m, ix) })),
+    collections: cols.map((c) => ({
+      id: c.id, name: c.name, createdAt: c.createdAt ?? null,
+      items: membersOf(members, c.id).map((m) => { const r = resolveMember(m, ix, mine); return { type: m.type, id: m.itemId, source: ["idea", "video", "quote"].includes(m.type), text: r.missing ? null : r.title, missing: r.missing }; }),
+    })),
+    myIdeas: sortNewest(myIdeas).map((m) => ({ id: m.id, text: m.text, createdAt: m.createdAt, editedAt: m.editedAt ?? null, fromNote: m.fromNote ?? null, links: linksOut(m, ix, mine), replyTo: replyOut(m, ix), collections: inCols("myIdea", m.id) })),
     notes: sortNewest(stores?.notes ?? []).map((n) => ({
       id: n.id, text: n.text, createdAt: n.createdAt, editedAt: n.editedAt ?? null,
       context: n.context ?? null, prompt: n.promptId ? { id: n.promptId, text: promptText(n.promptId) } : null,
-      ideaId: n.ideaId ?? null, links: linksOut(n, ix, mine), replyTo: replyOut(n, ix),
+      ideaId: n.ideaId ?? null, links: linksOut(n, ix, mine), replyTo: replyOut(n, ix), collections: inCols("note", n.id),
     })),
   };
 }
@@ -82,11 +95,21 @@ export function toMarkdown(exp) {
       if (t.question) out.push(`Claude asked: "${oneLine(t.question)}"`);
       out.push("");
     }
+    if (r.collections?.length) out.push(`In your collections: ${r.collections.join(", ")}`, "");
     if (r.fromNote) out.push(`From note \`${r.fromNote}\``, "");
     if (r.ideaId) out.push(`Made into own idea \`${r.ideaId}\``, "");
     if (r.links.length) out.push("Links:", ...r.links.map(linkLine), "");
     else out.push("Links: none (a free-standing thought)", "");
   };
+  const cols = exp.collections ?? [];
+  if (cols.length) {
+    out.push("## My collections", "");
+    for (const c of cols) {
+      out.push(`### ${oneLine(c.name)}`, "");
+      if (!c.items.length) out.push("Empty.", "");
+      else out.push(...c.items.map((it) => `- ${it.type}${it.source ? " (from the videos)" : " (yours)"} \`${it.id}\`${it.missing ? " (no longer there)" : `: ${it.source ? `"${oneLine(it.text)}"` : oneLine(it.text)}`}`), "");
+    }
+  }
   out.push("## My own ideas", "");
   if (!exp.myIdeas.length) out.push("None yet.", "");
   exp.myIdeas.forEach((m, i) => entry(m, `Idea ${i + 1}`));

@@ -88,7 +88,7 @@ test("marks merge like notes: the newer edit wins, and a tombstone removes one",
 });
 
 test("the database gets marks and visits in its own upgrade step", () => {
-  assert.equal(DB_VERSION, 3);
+  assert.ok(DB_VERSION >= 3);
   assert.equal(UPGRADES.length, DB_VERSION);
   const made = [];
   UPGRADES[2]({ createObjectStore: (name, o) => made.push([name, o.keyPath]) });
