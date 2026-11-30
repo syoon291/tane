@@ -36,6 +36,7 @@ In the sheet: the text, the links (each with a kind select and a remove button; 
 
 ## Mine tab (`mine-view.js`)
 
+- The "My queue" section sits at the top, above "Your ideas" ([progress.md](progress.md#screens-progress-viewjs-html-strings)).
 - `#mine`: "Your ideas" then "Notes", newest first, each with "You · <date>", its text and its links (tap to jump to the source idea); filters Everything / Replies to Claude (`aria-pressed` chips; replies are notes and own ideas with a take link); search over the owner's words and the names of what they link to (`searchMine`; only the results redraw so the box keeps focus); the sync line; Export.
 - Collapsing: every note and own idea card (in Mine, in "Your notes", on an own idea's page) has a head button (`aria-expanded`, `aria-controls`) that collapses it to its "You · <date>" line and the first line of its words (`firstLine`, ellipsized), and expands it again. Mine also has Collapse all / Expand all (the entries shown). Entries start expanded.
 - `#mine/idea/<id>`: an own idea: what it grew from, the note it came from, notes and ideas building on it, Edit, "Write a note on it".
@@ -43,7 +44,7 @@ In the sheet: the text, the links (each with a kind select and a remove button; 
 
 ## Collapsed state (`collapse.js`)
 
-The "Your notes" section on area, theme, idea and discussion pages collapses as a whole to "Your notes (N)" (one choice, `your-notes`, for every page); each entry collapses on its own (keyed by its note or idea id, so the choice follows it everywhere). The collapsed keys are a Set kept in `localStorage` `tane.folds` (a JSON list, newest last, capped at 500); every read and write is in a try, so blocked storage just means everything starts expanded. Views read the Set from the api app.js hands them (`folds`), so a background re-render (sync, reload) keeps what was collapsed, and focus stays on the same button. Device-only: not in a backup, not synced.
+The "Your notes" section on area, theme, idea and discussion pages collapses as a whole to "Your notes (N)" (one choice, `your-notes`, for every page); each entry collapses on its own (keyed by its note or idea id, so the choice follows it everywhere). The collapsed keys are a Set kept in `localStorage` `tane.folds` (a JSON list, newest last, capped at 500); every read and write is in a try, so blocked storage just means everything starts expanded. Views read the Set from the api app.js hands them (`folds`), so a background re-render (sync, reload) keeps what was collapsed, and focus stays on the same button. The "Recent and most visited" fold on Areas and the "My queue" fold on Mine use the same store (keys `jump-back-open` and `queue`). Device-only: not in a backup, not synced.
 
 ## Export (`export.js`)
 
@@ -51,4 +52,4 @@ Export Markdown / Export JSON on Mine: every note and own idea, newest first, wi
 
 ## Store and demo (`mine-store.js`)
 
-Loads `notes` and `myIdeas`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync. In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.
+Loads `notes`, `myIdeas`, `marks` and `visits`, saves through `db.js` (`putMine`, `delMine`), and runs the notes sync (passing the visits resolver). `setMark` and `recordVisit` write progress records ([progress.md](progress.md#when-things-are-written)). In demo mode (`?demo=1`) notes live in memory only and never reach IndexedDB, a backup or GitHub, so made-up demo links never mix into the owner's real notes.
