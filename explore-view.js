@@ -14,6 +14,7 @@ import { yourNotes } from "./mine-view.js";
 import { mapBar, mapSection } from "./map-view.js";
 import { marksBar, rowMarks, priorityOf, continueSection } from "./progress-view.js";
 import { prioritySort } from "./progress.js";
+import { collectBtn, collectLine } from "./collections-view.js";
 
 // The rows of a level, priority first when the owner asked for it.
 const ordered = (list, mine, kind, on) => (on ? prioritySort(list, (x) => priorityOf(mine, kind, x.id)) : list);
@@ -140,10 +141,11 @@ export function themePage(ix, themeId, mine, { bar = "", map = null, prioFirst =
 
 function videoCard(v, mine) {
   const keys = v.keyIdeas.length ? `<h5>Key points</h5><ul class="keys">${v.keyIdeas.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "";
-  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id ? noteBtn(mine, "quote", q.id, "this quote") : ""}</div>`).join("");
+  const name = v.title || (v.creator ? `A video by ${v.creator}` : "A saved video");
+  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id && mine ? `<span class="item-btns">${noteBtn(mine, "quote", q.id, "this quote")}${collectBtn(mine, "quote", q.id, q.text, "this quote")}</span>` : ""}</div>`).join("");
   const link = v.url ? `<a class="btn ghost open-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open in TikTok<span class="visually-hidden"> (opens a new tab)</span></a>` : "";
   return `<li class="card video">
-    <div class="video-head"><h4>${esc(v.title || (v.creator ? `A video by ${v.creator}` : "A saved video"))}</h4>${noteBtn(mine, "video", v.id, "this video")}</div>
+    <div class="video-head"><h4>${esc(name)}</h4>${mine ? `<span class="item-btns">${noteBtn(mine, "video", v.id, "this video")}${collectBtn(mine, "video", v.id, name, "this video")}</span>` : ""}</div>
     ${v.creator ? `<p class="creator">${esc(v.creator)}</p>` : ""}
     ${v.summary ? `<p>${esc(v.summary)}</p>` : ""}
     ${keys}
@@ -201,6 +203,7 @@ export function ideaPage(ix, ideaId, mine) {
     ${i.detail ? `<p class="detail">${esc(i.detail)}</p>` : ""}
     <p class="row-meta">from ${plural(videos.length, "video")}</p>
     ${marksBar("idea", i.id, mine, shorten(i.claim))}
+    ${collectLine(mine, "idea", i.id, i.claim)}
     ${claudeTake(ix, i.id, mine, shorten(i.claim))}
 
     <div class="source">

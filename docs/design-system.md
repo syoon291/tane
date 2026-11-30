@@ -51,6 +51,8 @@ Safe-area insets (`env(safe-area-inset-*)`) pad the navigation bar (top and side
 
 ### Today
 
+Collections (wave 4) are the owner's, so `--mine`: the collect line (`.collect-line`) with `.col-chip` links on `--mine-soft` and a `.mark-btn`; "+ Collect" (`.collect-on`) stacked under "+ Note" in `.item-btns`; the collect sheet's checkbox rows (`.col-picks`, `accent-color: var(--mine)`) and name form (`.col-form`); collection pages reuse the queue rows and `.queue-check.remove`; the map's Collection select reuses `.folder-pick`.
+
 The day's idea is a regular `.card` (source content). Its reason is a word chip (`.today-chip`): Priority 1 in the `--mine` fill (like the P badges), Go deeper in `--mine-soft` with a `--mine` outline, Not touched yet in the `--accent` fill, From your library in the quiet `--surface-2` fill; the word always says it. The claim is 22px serif; the quote uses `.quote`; an idea with no quote shows Claude's take in a `--claude-soft` box (`.today-take`). The question is 19px serif; the day's answers are the usual `--mine` note cards.
 
 ## Icon

@@ -21,6 +21,8 @@ import { readFolds, writeFolds, setFolds } from "./collapse.js";
 import { routeItem, resolveItem, markId, saveScroll, scrollOf } from "./progress.js";
 import { todayPage } from "./today-view.js";
 import { dayKey, pickToday, dayRecord, dayValid } from "./today.js";
+import { initCollectSheet, openCollect } from "./collect-sheet.js";
+import { TYPE_WORD, NOT_COLLECTED } from "./collections.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -37,7 +39,7 @@ const readView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" 
 // "Priority first" (list sorted, map emphasized) is remembered too.
 const PRIO_KEY = "tane.priorityFirst";
 const readPrio = () => { try { return localStorage.getItem(PRIO_KEY) === "1"; } catch { return false; } };
-state.map = { view: readView(), show: "all", folder: "", priorityFirst: readPrio() };
+state.map = { view: readView(), show: "all", folder: "", collection: "", priorityFirst: readPrio() };
 // Collapsed entries and the collapsed "Your notes" section (collapse.js),
 // remembered on this device; a Set, so a background re-render keeps them.
 const storage = () => localStorage;
@@ -261,7 +263,8 @@ function toast(text) {
 }
 
 function exportMine(kind) {
-  const exp = buildExport({ notes: mine.api().notes, myIdeas: mine.api().ideas }, state.index);
+  const m = mine.api();
+  const exp = buildExport({ notes: m.notes, myIdeas: m.ideas, collections: m.collections, collectionItems: m.members }, state.index);
   if (kind === "md") downloadFile(exportFileName("md"), toMarkdown(exp), "text/markdown");
   else downloadFile(exportFileName("json"), JSON.stringify(exp, null, 2), "application/json");
   toast("Export saved.");
@@ -362,6 +365,44 @@ async function mark(el) {
   }
 }
 
+// ---------- collections ----------
+
+async function uncollect(el) {
+  const { col, type, id } = el.dataset;
+  const c = mine.api().collection(col);
+  await mine.setCollected(col, type, id, false);
+  announce(`Taken out of ${c?.name ?? "the collection"}.`);
+  // The row is gone: focus the next Remove button, or the page title.
+  (view.querySelector('[data-act="uncollect"]') ?? view.querySelector("[data-focus]"))?.focus({ preventScroll: true });
+}
+
+async function deleteCollection(id) {
+  const c = mine.api().collection(id);
+  if (!c || !confirm(`Delete the collection “${c.name}”? Everything in it stays where it is.`)) return;
+  await mine.deleteCollection(id);
+  if (state.map.collection === id) state.map.collection = "";
+  toast("Collection deleted.");
+  announce(`Deleted the collection ${c.name}.`);
+  location.hash = "#mine";
+}
+
+async function renameCollection(form) {
+  const out = await mine.renameCollection(form.dataset.id, $("#col-rename-name").value);
+  const msg = $("#col-rename-msg");
+  if (out.error) { if (msg) { msg.textContent = out.error; msg.className = "msg bad"; } return; }
+  toast("Renamed.");
+  announce(`Renamed to ${out.record.name}.`);
+}
+
+// Show a collection (or what is in none yet) on the Explore map.
+function collectionOnMap(id) {
+  const name = id === NOT_COLLECTED ? "what is not in a collection yet" : `the collection ${mine.api().collection(id)?.name ?? ""}`;
+  Object.assign(state.map, { collection: id, show: "all", folder: "", view: "map" });
+  try { localStorage.setItem(VIEW_KEY, "map"); } catch { /* this visit only */ }
+  if (location.hash === "#explore") navigated(); else location.hash = "#explore";
+  announce(`Map: showing ${name}.`);
+}
+
 // Tap a bubble on the map: zoom into it, then open its level.
 function zoomInto(link, e) {
   const svg = link.closest("svg");
@@ -415,10 +456,24 @@ view.addEventListener("click", (e) => {
   if (act === "sync") mine.sync();
   if (act === "map-view") setMap({ view: el.dataset.id }, el.dataset.id === "list" ? "Showing the list." : "Showing the map.");
   if (act === "map-show") setMap({ show: el.dataset.id }, `Showing: ${el.textContent.trim()}.`);
-  if (act === "map-reset") setMap({ show: "all", folder: "" }, "Showing everything.");
+  if (act === "map-reset") setMap({ show: "all", folder: "", collection: "" }, "Showing everything.");
+  if (act === "collect") openCollect({ type: el.dataset.type, id: el.dataset.id, label: el.dataset.label, typeLabel: TYPE_WORD[el.dataset.type] });
+  if (act === "col-new") openCollect(null);
+  if (act === "uncollect") uncollect(el);
+  if (act === "col-delete") deleteCollection(el.dataset.id);
+  if (act === "col-map") collectionOnMap(el.dataset.id);
+});
+view.addEventListener("submit", (e) => {
+  if (e.target.id !== "col-rename") return;
+  e.preventDefault();
+  renameCollection(e.target);
 });
 view.addEventListener("change", (e) => {
   if (e.target.id === "map-folder") setMap({ folder: e.target.value }, e.target.value ? `Showing the folder ${e.target.value}.` : "Showing all folders.");
+  if (e.target.id === "map-collection") {
+    const v = e.target.value;
+    setMap({ collection: v }, !v ? "Showing all collections." : v === NOT_COLLECTED ? "Showing what is not in a collection yet." : `Showing the collection ${e.target.selectedOptions[0]?.textContent ?? ""}.`);
+  }
 });
 // Search what you wrote: only the results redraw, so the box keeps focus.
 view.addEventListener("input", (e) => {
@@ -443,6 +498,7 @@ window.addEventListener("hashchange", navigated);
 async function boot() {
   initDataSheet(app);
   initNoteSheet(app);
+  initCollectSheet(app);
   state.demo = new URLSearchParams(location.search).has("demo");
   mine = createMine({ demo: state.demo, onChange: () => render() });
   try {

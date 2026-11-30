@@ -10,7 +10,7 @@ status: current
 
 ## Stores
 
-IndexedDB database `tane` (`db.js`, `DB_VERSION` 3). Upgrades add stores or indexes by bumping the version and adding a step to `UPGRADES`; existing data is never dropped.
+IndexedDB database `tane` (`db.js`, `DB_VERSION` 4). Upgrades add stores or indexes by bumping the version and adding a step to `UPGRADES`; existing data is never dropped.
 
 | Store | Key | Holds | In a backup | Phase |
 |-------|-----|-------|-------------|-------|
@@ -21,6 +21,8 @@ IndexedDB database `tane` (`db.js`, `DB_VERSION` 3). Upgrades add stores or inde
 | `days` | `id` (`YYYY-MM-DD`) | The day's idea, why it came up and the ideas shown that day ([today.md](today.md)) | yes | created in 1, used in wave 3 |
 | `marks` | `id` (`<kind>:<itemId>`) | Covered and priority marks the owner sets by hand ([progress.md](progress.md#records-progressjs-pure)) | yes | wave 2 (DB v3) |
 | `visits` | `id` (`<kind>:<itemId>`) | First open, last open and open count per item, kept by the app; merged field by field in sync | yes | wave 2 (DB v3) |
+| `collections` | `id` (`col-…`) | The owner's collections `{ id, name, createdAt }` ([collections.md](collections.md)) | yes | wave 4 (DB v4) |
+| `collectionItems` | `id` (`<collectionId>\|<type>:<itemId>`) | One record per item in a collection | yes | wave 4 (DB v4) |
 | `deleted` | `id` (`<store>:<key as JSON>`) | Tombstones `{ id, store, key, at }`, so a delete travels through sync ([sync.md](sync.md#notes-sync)) | yes | 2 (DB v2) |
 
 Owner records are written only through `putMine` (stamps `editedAt`) and `delMine` (deletes and leaves a tombstone, in one transaction); sync applies its merge with `applyChanges`, which skips any record that changed on the device meanwhile.
@@ -31,8 +33,8 @@ A separate database, `tane-device` (store `kv`), holds what belongs to this devi
 
 - **Source** (read-only): tane-data `library/latest.json` → `sync.js` `fetchLibrary` → `library.js` `parseLibrary` → `library` store → `buildIndex` → Explore. A file that fails to parse is never cached; the last good copy stays.
 - **Demo**: `demo/library.json` → memory only, while `?demo=1` is in the URL. Never written to any store.
-- **Mine**: written on the phone into `notes` / `myIdeas` (`days`, Today's pick, saved quietly like a visit), and the progress marks and visits into `marks` / `visits`, synced to tane-data `app/latest.json` in the backup format (see [sync.md](sync.md#notes-sync)). In the demo, notes, marks and visits stay in memory only.
+- **Mine**: written on the phone into `notes` / `myIdeas` (`days`, Today's pick, saved quietly like a visit), the progress marks and visits into `marks` / `visits`, and collections into `collections` / `collectionItems`, synced to tane-data `app/latest.json` in the backup format (see [sync.md](sync.md#notes-sync)). In the demo, notes, marks and visits stay in memory only.
 
 ## Backup
 
-`backup.js` builds `{ app: "tane", schema: 3, exportedAt, stores: { notes, myIdeas, days, marks, visits, deleted } }` from a dump of the owner's stores and tombstones only (`FILE_STORES`); anything else handed to it is dropped. `parseBackup` rejects other apps, a newer schema, unknown sections (including `library` and `meta`), non-list sections and records without an `id`. Schema 1 files (no `deleted`) and schema 2 files (no `marks` or `visits`) still import. Marks must carry a kind, item, a boolean covered and a priority of 0-3; visits a kind, item and a whole open count; days a string idea id and a list of shown ids. Import (Data sheet, after a `confirm()`) replaces those stores in one transaction, all or nothing, and resets the tombstones to the file's own, so the device's old deletes never drop imported records; notes only tane-data still has come back on the next sync. Bump `SCHEMA` with `DB_VERSION` when an owner store changes shape.
+`backup.js` builds `{ app: "tane", schema: 4, exportedAt, stores: { notes, myIdeas, days, marks, visits, collections, collectionItems, deleted } }` from a dump of the owner's stores and tombstones only (`FILE_STORES`); anything else handed to it is dropped. `parseBackup` rejects other apps, a newer schema, unknown sections (including `library` and `meta`), non-list sections and records without an `id`. Schema 1 files (no `deleted`), schema 2 files (no `marks` or `visits`) and schema 3 files (no collections) still import. Marks must carry a kind, item, a boolean covered and a priority of 0-3; visits a kind, item and a whole open count; days a string idea id and a list of shown ids; collections a non-blank name; collection items a collection id, type and item id. Import (Data sheet, after a `confirm()`) replaces those stores in one transaction, all or nothing, and resets the tombstones to the file's own, so the device's old deletes never drop imported records; notes only tane-data still has come back on the next sync. Bump `SCHEMA` with `DB_VERSION` when an owner store changes shape.

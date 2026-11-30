@@ -3,7 +3,7 @@
 // (no DOM, no IndexedDB) so they run under `node --test` as well as in the browser.
 //
 // Only the owner's stores travel (FILE_STORES: notes, myIdeas, days, marks,
-// visits and the delete tombstones). The library is left out (it reloads from tane-data), and
+// visits, collections and the delete tombstones). The library is left out (it reloads from tane-data), and
 // so is meta. The GitHub token lives in a separate device-only database
 // (db.js) that a backup never reads. The same file format is what notes sync
 // writes to tane-data app/latest.json.
@@ -12,9 +12,10 @@ import { TOMBSTONES } from "./merge.js";
 export const APP_ID = "tane";
 // Bump with DB_VERSION in db.js whenever the owner's stores change shape.
 // 2: the "deleted" section (tombstones). 3: "marks" and "visits" (progress.js).
+// 4: "collections" and "collectionItems" (collections.js).
 // Older files still import (they leave the stores they lack alone).
-export const SCHEMA = 3;
-export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits"];
+export const SCHEMA = 4;
+export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits", "collections", "collectionItems"];
 export const FILE_STORES = [...OWNER_STORES, TOMBSTONES];
 
 // dump: { storeName: [records...] }; anything but the owner's stores is dropped.
@@ -52,6 +53,9 @@ export function parseBackup(text) {
     if (name === "visits" && records.some((r) => "openCount" in r && !(Number.isInteger(r.openCount) && r.openCount >= 0))) return { ok: false, error: `The "${name}" section has a bad open count.` };
     // A day names the idea it showed; the ideas shown that day are a list of ids.
     if (name === "days" && records.some((r) => typeof r.ideaId !== "string" || ("shown" in r && (!Array.isArray(r.shown) || r.shown.some((x) => typeof x !== "string"))))) return { ok: false, error: `The "${name}" section has a day without its idea.` };
+    // A collection has a name; a membership names its collection and the item.
+    if (name === "collections" && records.some((r) => typeof r.name !== "string" || !r.name.trim())) return { ok: false, error: `The "${name}" section has a collection without a name.` };
+    if (name === "collectionItems" && records.some((r) => typeof r.collectionId !== "string" || typeof r.type !== "string" || typeof r.itemId !== "string")) return { ok: false, error: `The "${name}" section has a record without its collection or item.` };
     if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }

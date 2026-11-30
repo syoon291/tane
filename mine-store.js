@@ -14,24 +14,29 @@
 // start a sync of their own: they only set notesPending, so they ride along
 // with the next one (a note, a mark, leaving the app, the daily sync).
 // Today's pick (days) is saved the same quiet way.
+//
+// Collections (collections.js): a collection and each membership are records
+// of their own, written and synced like notes. Deleting a note, an own idea or
+// a collection deletes the memberships that point at it.
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
 import { mergeSync, reloadDue } from "./sync.js";
 import { mineAbout, promote as promoteNote } from "./notes.js";
 import { markId, markRecord, visitRecord, RESOLVERS } from "./progress.js";
+import { newCollection, nameTaken, cleanName, memberId, memberRecord, sortCollections, collectionsOf, membersOf } from "./collections.js";
 
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
 export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
-  const data = { notes: [], ideas: [], marks: [], visits: [], days: [] };
+  const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [] };
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas, data.marks, data.visits, data.days] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days")]);
+    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems")]);
     status.syncedAt = await getDevice("notesSyncedAt", null);
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
@@ -53,12 +58,18 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       visit: (kind, id) => data.visits.find((v) => v.id === markId(kind, id)) ?? null,
       days: data.days,
       day: (key) => data.days.find((d) => d.id === key) ?? null,
+      collections: sortCollections(data.collections),
+      members: data.members,
+      collection: (id) => data.collections.find((c) => c.id === id) ?? null,
+      // The collections (records, by name) one item is in.
+      collectionsOf: (type, id) => { const ids = new Set(collectionsOf(data.members, type, id)); return sortCollections(data.collections.filter((c) => ids.has(c.id))); },
+      membersOf: (id) => membersOf(data.members, id),
     };
   }
 
   // Memory writes for the demo, stamped like db.js does.
   function memWrite(writes, dels, at) {
-    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days })[store];
+    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members })[store];
     for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
     for (const { store, record } of writes) {
       const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
@@ -88,12 +99,50 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   }
   // Deleting a note leaves its own idea (which keeps fromNote); deleting an
   // idea clears ideaId on the note it came from.
-  function deleteNote(id) { return write([], [{ store: "notes", key: id }]); }
+  // Either one also leaves the collections it was in.
+  const unCollect = (type, id) => data.members.filter((m) => m.type === type && m.itemId === id).map((m) => ({ store: "collectionItems", key: m.id }));
+  function deleteNote(id) { return write([], [{ store: "notes", key: id }, ...unCollect("note", id)]); }
   function deleteIdea(id) {
     const idea = data.ideas.find((m) => m.id === id);
     const from = idea?.fromNote ? data.notes.find((n) => n.id === idea.fromNote && n.ideaId === id) : null;
     const writes = from ? [{ store: "notes", record: (({ ideaId, ...rest }) => rest)(from) }] : [];
-    return write(writes, [{ store: "myIdeas", key: id }]);
+    return write(writes, [{ store: "myIdeas", key: id }, ...unCollect("myIdea", id)]);
+  }
+
+  // ---------- collections ----------
+
+  // A new collection, with an item in it when one is given ({ type, id }).
+  // Returns { record } or { error } (no name, or a name already used).
+  async function createCollection(name, item = null) {
+    const made = newCollection(name, data.collections);
+    if (made.error) return made;
+    const writes = [{ store: "collections", record: made.record }];
+    if (item) writes.push({ store: "collectionItems", record: memberRecord(made.record.id, item.type, item.id) });
+    await write(writes);
+    return made;
+  }
+
+  async function renameCollection(id, name) {
+    const c = data.collections.find((x) => x.id === id);
+    if (!c) return { error: "That collection is gone." };
+    const n = cleanName(name);
+    if (!n) return { error: "Give the collection a name." };
+    if (nameTaken(n, data.collections, id)) return { error: `You already have a collection called “${n}”.` };
+    await write([{ store: "collections", record: { ...c, name: n } }]);
+    return { record: { ...c, name: n } };
+  }
+
+  // The collection and every membership in it; the items themselves stay.
+  function deleteCollection(id) {
+    return write([], [{ store: "collections", key: id }, ...data.members.filter((m) => m.collectionId === id).map((m) => ({ store: "collectionItems", key: m.id }))]);
+  }
+
+  // Put an item in a collection (on) or take it out.
+  function setCollected(collectionId, type, id, on) {
+    const key = memberId(collectionId, type, id);
+    const has = data.members.some((m) => m.id === key);
+    if (on === has || (on && !data.collections.some((c) => c.id === collectionId))) return Promise.resolve();
+    return on ? write([{ store: "collectionItems", record: memberRecord(collectionId, type, id) }]) : write([], [{ store: "collectionItems", key }]);
   }
 
   // Covered and priority, set by hand: saved and synced like a note.
@@ -210,5 +259,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
 }
