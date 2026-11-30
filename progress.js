@@ -11,6 +11,7 @@
 import { hrefFor } from "./router.js";
 import { mineHref } from "./notes.js";
 import { combineDays } from "./today.js";
+import { combineSongs } from "./music.js";
 
 export const MARK_KINDS = ["area", "theme", "idea"];
 export const VISIT_KINDS = ["area", "theme", "idea", "discussion", "myIdea"];
@@ -76,7 +77,8 @@ export function combineVisits(a, b) {
   return JSON.stringify(out) === JSON.stringify(a) ? a : out;
 }
 // days: today.js combineDays (the newer pick wins, the ideas shown add up).
-export const RESOLVERS = { visits: combineVisits, days: combineDays };
+// songs: music.js combineSongs (the newer edit wins, plays never go down).
+export const RESOLVERS = { visits: combineVisits, days: combineDays, songs: combineSongs };
 
 // What one item is, for a row or a card: { kind, id, title, href, context,
 // retired } or null when it is not in the library (or not on this device).

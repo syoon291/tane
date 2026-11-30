@@ -162,8 +162,8 @@ test("a review session: a miss comes back once at the end, and that try is not r
 });
 
 test("the database gets verses in their own upgrade step, backups carry them and check them", () => {
-  assert.equal(DB_VERSION, 5);
-  assert.equal(SCHEMA, 5);
+  assert.ok(DB_VERSION >= 5);
+  assert.ok(SCHEMA >= 5);
   const made = [];
   UPGRADES[4]({ createObjectStore: (name, o) => made.push([name, o.keyPath]) });
   assert.deepEqual(made, [["myVerses", "id"], ["verseTies", "id"], ["verseCards", "id"]]);

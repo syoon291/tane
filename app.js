@@ -27,6 +27,8 @@ import { TYPE_WORD, NOT_COLLECTED } from "./collections.js";
 import { renderVerses, versesResults, defaultFilter, versesOf } from "./verses-view.js";
 import { initVerseSheet, openVerseSheet } from "./verse-sheet.js";
 import { startSession, answer, isRetry, MODES } from "./memorize.js";
+import { initMusicSheet, openMusicSheet } from "./music-sheet.js";
+import { initPlayer, play } from "./player.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -282,7 +284,7 @@ function toast(text) {
 
 function exportMine(kind) {
   const m = mine.api();
-  const exp = buildExport({ notes: m.notes, myIdeas: m.ideas, collections: m.collections, collectionItems: m.members, myVerses: m.verseData.myVerses, verseTies: m.verseData.ties, verseCards: m.verseData.cards }, state.index);
+  const exp = buildExport({ notes: m.notes, myIdeas: m.ideas, collections: m.collections, collectionItems: m.members, myVerses: m.verseData.myVerses, verseTies: m.verseData.ties, verseCards: m.verseData.cards, ambiances: m.ambiances, songs: m.songs }, state.index);
   if (kind === "md") downloadFile(exportFileName("md"), toMarkdown(exp), "text/markdown");
   else downloadFile(exportFileName("json"), JSON.stringify(exp, null, 2), "application/json");
   toast("Export saved.");
@@ -383,6 +385,29 @@ async function mark(el) {
     await mine.setMark(kind, id, { priority: p });
     announce(p ? `Priority ${p}: ${short}.` : `No priority: ${short}.`);
   }
+}
+
+// ---------- music ----------
+
+// Play in the dock (player.js); one of the owner's songs also counts a play.
+function playMusic(el) {
+  if (!play({ kind: el.dataset.kind, spotifyId: el.dataset.sid }, el.dataset.label)) return;
+  if (el.dataset.song) mine.playSong(el.dataset.song);
+}
+
+async function removeAmbiance(type, id) {
+  await mine.removeAmbiance(type, id);
+  toast("Ambiance removed.");
+  announce("Ambiance removed.");
+  view.querySelector(`[data-act="music-set"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+
+async function removeSong(key) {
+  const s = mine.api().songs.find((x) => x.id === key);
+  await mine.removeSong(key);
+  toast("Song removed.");
+  announce(`Removed ${s?.text ?? "the song"} from your songs.`);
+  view.querySelector('[data-act="song-add"]')?.focus({ preventScroll: true });
 }
 
 // ---------- verses ----------
@@ -595,6 +620,10 @@ view.addEventListener("click", (e) => {
   if (act === "review-start") startReview(el.dataset.id);
   if (act === "review-show") showVerse();
   if (act === "review-grade") gradeVerse(el.dataset.id === "got");
+  if (act === "music-play") playMusic(el);
+  if (act === "music-set" || act === "song-add") openMusicSheet({ mode: act === "music-set" ? "ambiance" : "song", type: el.dataset.type, id: el.dataset.id, label: el.dataset.label });
+  if (act === "ambiance-remove") removeAmbiance(el.dataset.type, el.dataset.id);
+  if (act === "song-remove") removeSong(el.dataset.id);
 });
 view.addEventListener("submit", (e) => {
   if (e.target.id === "verse-words") { e.preventDefault(); saveWords(e.target); return; }
@@ -640,6 +669,8 @@ async function boot() {
   initNoteSheet(app);
   initCollectSheet(app);
   initVerseSheet(app);
+  initMusicSheet(app);
+  initPlayer();
   state.demo = new URLSearchParams(location.search).has("demo");
   mine = createMine({ demo: state.demo, onChange: () => render() });
   try {

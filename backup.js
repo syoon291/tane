@@ -3,20 +3,22 @@
 // (no DOM, no IndexedDB) so they run under `node --test` as well as in the browser.
 //
 // Only the owner's stores travel (FILE_STORES: notes, myIdeas, days, marks,
-// visits, collections, verses and the delete tombstones). The library is left out (it reloads from tane-data), and
+// visits, collections, verses, music and the delete tombstones). The library is left out (it reloads from tane-data), and
 // so is meta. The GitHub token lives in a separate device-only database
 // (db.js) that a backup never reads. The same file format is what notes sync
 // writes to tane-data app/latest.json.
 import { TOMBSTONES } from "./merge.js";
+import { validAmbiance, validSong } from "./music.js";
 
 export const APP_ID = "tane";
 // Bump with DB_VERSION in db.js whenever the owner's stores change shape.
 // 2: the "deleted" section (tombstones). 3: "marks" and "visits" (progress.js).
 // 4: "collections" and "collectionItems" (collections.js).
 // 5: "myVerses", "verseTies" and "verseCards" (verses.js, memorize.js).
+// 6: "ambiances" and "songs" (music.js).
 // Older files still import (they leave the stores they lack alone).
-export const SCHEMA = 5;
-export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits", "collections", "collectionItems", "myVerses", "verseTies", "verseCards"];
+export const SCHEMA = 6;
+export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits", "collections", "collectionItems", "myVerses", "verseTies", "verseCards", "ambiances", "songs"];
 export const FILE_STORES = [...OWNER_STORES, TOMBSTONES];
 
 // dump: { storeName: [records...] }; anything but the owner's stores is dropped.
@@ -61,6 +63,9 @@ export function parseBackup(text) {
     if (name === "myVerses" && records.some((r) => typeof r.reference !== "string" || !r.reference.trim() || ("text" in r && typeof r.text !== "string"))) return { ok: false, error: `The "${name}" section has a verse without its reference.` };
     if (name === "verseTies" && records.some((r) => typeof r.ref !== "string" || typeof r.type !== "string" || typeof r.itemId !== "string" || !["kept", "rejected", "added"].includes(r.choice))) return { ok: false, error: `The "${name}" section has a record without its verse, item or choice.` };
     if (name === "verseCards" && records.some((r) => typeof r.reference !== "string" || typeof r.due !== "string" || !(Number.isInteger(r.step) && r.step >= 0))) return { ok: false, error: `The "${name}" section has a card without its reference or schedule.` };
+    // An ambiance names its item and a Spotify link; a song its item, its words and a whole play count.
+    if (name === "ambiances" && records.some((r) => !validAmbiance(r))) return { ok: false, error: `The "${name}" section has an ambiance without its item or Spotify link.` };
+    if (name === "songs" && records.some((r) => !validSong(r))) return { ok: false, error: `The "${name}" section has a song without its item, name or play count.` };
     if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }

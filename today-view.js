@@ -11,6 +11,7 @@ import { noteCard } from "./mine-view.js";
 import { dayContent, dayNumber, dayOf, answeredOn, writingOf } from "./today.js";
 import { rowMarks } from "./progress-view.js";
 import { dueCards } from "./memorize.js";
+import { todayAmbiance } from "./music-view.js";
 
 // "3 verses to review today", a link to the review, when any are due.
 function versesDue(mine) {
@@ -108,6 +109,7 @@ export function todayPage(ix, mine, day, days, key) {
       <h3 class="claim today-claim" id="today-claim"><a href="${hrefFor("idea", i.id)}">${esc(i.claim)}</a>${rowMarks(mine, "idea", i.id)}</h3>
       ${quoteBlock(c)}
       <p class="row-meta">from ${plural(c.videoCount, "video")}</p>
+      ${todayAmbiance(ix, mine, i.id)}
     </article>
     ${before ? `<section class="block mine-section today-before" aria-labelledby="before-h">
       <h3 id="before-h">What you wrote before</h3>

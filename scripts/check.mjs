@@ -46,6 +46,9 @@ const directive = (name) => csp.split(";").map((d) => d.trim().split(/\s+/)).fin
 if (directive("script-src") !== "'self'") fail(`CSP script-src must be exactly 'self', found ${directive("script-src")}`);
 const CONNECT = "'self' https://api.github.com";
 if (directive("connect-src") !== CONNECT) fail(`CSP connect-src must be exactly ${CONNECT}, found ${directive("connect-src")}`);
+// The one frame allowed is Spotify's player (player.js), and nothing else.
+const FRAME = "https://open.spotify.com";
+if (directive("frame-src") !== FRAME) fail(`CSP frame-src must be exactly ${FRAME}, found ${directive("frame-src")}`);
 for (const [, tag] of html.matchAll(/<script\b([^>]*)>/g)) if (!/\bsrc="[^":]+"/.test(tag)) fail("index.html has an inline or remote script");
 for (const f of ["index.html", ...MODULES]) {
   const src = readFileSync(f, "utf8");
