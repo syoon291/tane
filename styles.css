@@ -239,7 +239,7 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 .kind-contradicts .link-item { border-left-color: var(--contradicts); }
 .kind-extends .link-item { border-left-color: var(--extends); }
 .link-dir { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }
-.link-item a { display: inline; font-size: 17px; line-height: 1.6; color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
+.link-item a { display: inline-block; padding: 8px 0; font-size: 17px; line-height: 1.6; color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
 .why { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 
 /* The owner's own content: its own accent, always apart from the video content. */
@@ -276,14 +276,14 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 .mine-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mine-idea-title { display: block; padding: 10px 0; font: 600 19px/1.4 var(--serif); color: var(--ink); text-decoration-color: var(--mine); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .mine-links { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; font-size: 15px; }
-.mine-links li { padding: 6px 0 6px 10px; border-left: 2px solid var(--line); }
+.mine-links li { padding: 0 0 0 10px; border-left: 2px solid var(--line); }
 .mine-links .to-mine { border-left-color: var(--mine); }
-.mine-links a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--muted); }
+.mine-links a { display: inline-block; padding: 12px 0; color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--muted); }
 .link-kind { color: var(--muted); font-weight: 650; }
 .link-type { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .missing { color: var(--muted); font-style: italic; }
 .made-into { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
-.made-into a { color: var(--mine); font-weight: 600; }
+.made-into a { display: inline-block; padding: 12px 0; color: var(--mine); font-weight: 600; }
 .link-btn.mine-edit { margin: 4px 0 0 auto; color: var(--mine); }
 .link-btn.note-on { display: inline-flex; align-items: center; flex: none; margin: 0; padding: 8px 10px; color: var(--mine); font-size: 15px; }
 .video-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -529,7 +529,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .mark-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--mine); background: var(--surface); color: var(--mine); font: 600 15px/1.2 var(--sans); }
 .mark-btn[aria-pressed="true"] { background: var(--mine); color: var(--mine-ink); }
 .mark-btn:active { opacity: .7; }
-.prio-pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 210px; }
+.prio-pick { display: flex; align-items: center; gap: 8px; flex: 1; }
 .prio-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
 .prio-seg { flex: 1; }
 .prio-seg .seg-btn { min-height: 44px; min-width: 44px; padding: 4px 8px; }
@@ -581,7 +581,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
   .map-svg { transition: none; }
   .map.map-in .map-svg { animation: none; }
   .btn:active, .icon-btn:active, .row:active, .fab:active { transform: none; }
-  .claude-take summary::after, .verses-take summary::after, .fold-chev { transition: none; }
+  .claude-take summary::after, .fold-chev { transition: none; }
   .top, .nav-title { transition: none; }
 }
 
@@ -652,6 +652,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .verses-take summary { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; border-radius: 10px; font-weight: 600; }
 .verses-take summary::-webkit-details-marker { display: none; }
 .verses-take summary::after { content: ""; flex: none; margin-left: auto; width: 10px; height: 10px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+@media (prefers-reduced-motion: reduce) { .verses-take summary::after { transition: none; } }
 .verses-take[open] summary::after { transform: rotate(-135deg); }
 .verses-title { flex: 1; }
 .verses-kept { color: var(--mine); font-size: 13px; font-weight: 600; }
@@ -786,3 +787,5 @@ body.has-player main { padding-bottom: calc(150px + var(--dock-h) + env(safe-are
 body.has-player .fab { bottom: calc(66px + var(--dock-h) + env(safe-area-inset-bottom)); }
 body.has-player .toast { bottom: calc(134px + var(--dock-h) + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { .music-take summary::after { transition: none; } }
+/* An inline link in a sheet's hint ("all your verses") still gets a 44px tap area. */
+.sheet .hint a { display: inline-block; padding: 12px 0; margin: -12px 0; }
