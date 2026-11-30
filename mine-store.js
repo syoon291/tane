@@ -13,6 +13,7 @@
 // sync a few seconds later. Visits are written on every page open but never
 // start a sync of their own: they only set notesPending, so they ride along
 // with the next one (a note, a mark, leaving the app, the daily sync).
+// Today's pick (days) is saved the same quiet way.
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
@@ -24,13 +25,13 @@ const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
 export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
-  const data = { notes: [], ideas: [], marks: [], visits: [] };
+  const data = { notes: [], ideas: [], marks: [], visits: [], days: [] };
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas, data.marks, data.visits] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits")]);
+    [data.notes, data.ideas, data.marks, data.visits, data.days] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days")]);
     status.syncedAt = await getDevice("notesSyncedAt", null);
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
@@ -50,12 +51,14 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       visits: data.visits,
       mark: (kind, id) => data.marks.find((m) => m.id === markId(kind, id)) ?? null,
       visit: (kind, id) => data.visits.find((v) => v.id === markId(kind, id)) ?? null,
+      days: data.days,
+      day: (key) => data.days.find((d) => d.id === key) ?? null,
     };
   }
 
   // Memory writes for the demo, stamped like db.js does.
   function memWrite(writes, dels, at) {
-    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits })[store];
+    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days })[store];
     for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
     for (const { store, record } of writes) {
       const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
@@ -111,6 +114,20 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       if (running) visitedDuringSync = true;
       if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
     } catch { /* a lost visit is only a lost "recent" entry */ }
+  }
+
+  // Today's idea (today.js): saved quietly like a visit, so opening Today
+  // never starts a sync of its own; it goes out with the next one.
+  async function saveDay(record, now = new Date()) {
+    const r = { ...record, editedAt: now.toISOString() };
+    const i = data.days.findIndex((d) => d.id === r.id);
+    if (i >= 0) data.days[i] = r; else data.days.push(r);
+    if (demo) return;
+    try {
+      await putMine([{ store: "days", record: r }], r.editedAt);
+      if (running) visitedDuringSync = true;
+      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+    } catch { /* kept in memory for this visit; picked again next time */ }
   }
 
   // ---------- sync ----------
@@ -193,5 +210,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, setMark, recordVisit, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
 }

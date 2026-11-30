@@ -10,6 +10,7 @@
 // Scroll positions stay on the device (localStorage, below).
 import { hrefFor } from "./router.js";
 import { mineHref } from "./notes.js";
+import { combineDays } from "./today.js";
 
 export const MARK_KINDS = ["area", "theme", "idea"];
 export const VISIT_KINDS = ["area", "theme", "idea", "discussion", "myIdea"];
@@ -74,7 +75,8 @@ export function combineVisits(a, b) {
   const out = { ...a, visitedAt: first, lastOpenedAt: last, openCount: count, editedAt: edited };
   return JSON.stringify(out) === JSON.stringify(a) ? a : out;
 }
-export const RESOLVERS = { visits: combineVisits };
+// days: today.js combineDays (the newer pick wins, the ideas shown add up).
+export const RESOLVERS = { visits: combineVisits, days: combineDays };
 
 // What one item is, for a row or a card: { kind, id, title, href, context,
 // retired } or null when it is not in the library (or not on this device).

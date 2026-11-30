@@ -23,7 +23,7 @@ export const UPGRADES = [
     db.createObjectStore("notes", { keyPath: KEY_PATHS.notes }).createIndex("createdAt", "createdAt");
     // myIdeas: a note promoted to an idea of the owner's own, { id, text, fromNote, createdAt, editedAt, links }.
     db.createObjectStore("myIdeas", { keyPath: KEY_PATHS.myIdeas });
-    // days: { id: "YYYY-MM-DD", ideaId, answered }.
+    // days: { id: "YYYY-MM-DD", ideaId, reason, shown, editedAt } (today.js has the shape).
     db.createObjectStore("days", { keyPath: KEY_PATHS.days });
   },
   (db) => {

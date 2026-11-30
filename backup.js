@@ -50,6 +50,8 @@ export function parseBackup(text) {
     if ((name === "marks" || name === "visits") && records.some((r) => typeof r.kind !== "string" || typeof r.itemId !== "string")) return { ok: false, error: `The "${name}" section has a record without its item.` };
     if (name === "marks" && records.some((r) => ("priority" in r && ![0, 1, 2, 3].includes(r.priority)) || ("covered" in r && typeof r.covered !== "boolean"))) return { ok: false, error: `The "${name}" section has a bad priority or covered mark.` };
     if (name === "visits" && records.some((r) => "openCount" in r && !(Number.isInteger(r.openCount) && r.openCount >= 0))) return { ok: false, error: `The "${name}" section has a bad open count.` };
+    // A day names the idea it showed; the ideas shown that day are a list of ids.
+    if (name === "days" && records.some((r) => typeof r.ideaId !== "string" || ("shown" in r && (!Array.isArray(r.shown) || r.shown.some((x) => typeof x !== "string"))))) return { ok: false, error: `The "${name}" section has a day without its idea.` };
     if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }

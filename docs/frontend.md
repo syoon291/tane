@@ -18,17 +18,18 @@ Plain ES modules, no framework. `app.js` boots, picks the library, and renders `
 ## Shell
 
 - Navigation bar (`#navbar`, iOS style, sticky, safe-area aware): on the left the brand (seed mark + "tane", a link to `#explore`) at the top of a tab, or the **back control** on every level below it; in the middle the compact title; on the right the Data button (a tinted bar button), which opens the Data sheet (`data-view.js`, a `<dialog>` bottom sheet). app.js fills it on every render (`updateNav`).
-- Back control: a real link to the parent level (`nav.js` `parentOf`, so it works without history): an area goes to Areas, a theme to its area, an idea to its theme (a retired idea whose theme is gone, and an unknown id, to Areas), Discussions to Areas, a discussion to Discussions, an own idea to Mine. It shows a chevron and the parent's name shortened at a word (`barLabel`, 24 characters), and its accessible name is "Back to <parent's full name>". While the compact title shows, the label gives way and ellipsizes, as in iOS.
+- Back control: a real link to the parent level (`nav.js` `parentOf`, so it works without history): an area goes to Areas, a theme to its area, an idea to its theme (a retired idea whose theme is gone, and an unknown id, to Areas), Discussions to Areas, a discussion to Discussions, an own idea to Mine. Today has none. It shows a chevron and the parent's name shortened at a word (`barLabel`, 24 characters), and its accessible name is "Back to <parent's full name>". While the compact title shows, the label gives way and ellipsizes, as in iOS.
 - Large title: each screen's one `h2` is an iOS large title (34px; an idea's claim 26px serif). When it scrolls under the bar (an `IntersectionObserver` on the `h2`), the bar turns translucent with a hairline (`.scrolled`) and shows the compact title (`barLabel` of the h2, `aria-hidden`; the h2 stays the heading). With reduced motion the change has no fade.
 - Demo bar: shown while the demo library is active ("Demo library · made-up ideas, not yours", Leave demo).
-- Tab bar (fixed at the bottom): Explore and Mine, the current one `aria-current="page"`. `router.js` `TABS` lists the tabs that exist; Today joins in phase 4. An unknown tab opens Explore.
+- Tab bar (fixed at the bottom): Today, Explore and Mine, the current one `aria-current="page"`. `router.js` `TABS` lists them. An empty hash opens Today; an unknown tab opens Explore.
 - The "+" button (fixed above the tab bar, `--mine`): a quick note linked to what is on screen ([notes.md](notes.md#the--quick-note-note-sheetjs)). A short toast confirms a save or delete (the live region speaks it).
 
 ## Routing
 
 | Hash | Screen |
 |------|--------|
-| `#explore` (or empty) | Areas |
+| `#today` (or empty) | Today: the day's idea ([today.md](today.md)) |
+| `#explore` | Areas |
 | `#explore/area/<id>` | An area's themes |
 | `#explore/theme/<id>` | A theme's ideas |
 | `#explore/idea/<id>` | An idea |
