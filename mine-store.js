@@ -26,10 +26,18 @@
 // Music (music.js): the owner's ambiance per area, theme or idea and their
 // own songs for each, written like notes. Playing a song from tane counts a
 // play (a write; it syncs a few seconds later).
+//
+// The widget (widget.js): each sync plans Today a few days ahead (today.js
+// planAhead, saved quietly as planned days) and, when the plan changed, writes
+// widget/today.json for the Scriptable widget. Device keys: widgetKey (the
+// fingerprint of the file last written), widgetSentAt, widgetError. A widget
+// failure never fails the notes sync.
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
-import { mergeSync, reloadDue } from "./sync.js";
+import { mergeSync, reloadDue, writeWidget } from "./sync.js";
+import { planAhead, dayKey } from "./today.js";
+import { widgetBody, widgetText, bodyKey } from "./widget.js";
 import { mineAbout, promote as promoteNote } from "./notes.js";
 import { markId, markRecord, visitRecord, RESOLVERS } from "./progress.js";
 import { newCollection, nameTaken, cleanName, memberId, memberRecord, sortCollections, collectionsOf, membersOf } from "./collections.js";
@@ -40,9 +48,11 @@ import { ambianceRecord, ambianceId, newSong, playedSong } from "./music.js";
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
-export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
+// widget: () => ({ ix, open }) or null: the library index and the app's link
+// for the widget's file (null while there is no library).
+export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false, widget = () => null } = {}) {
   const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [], myVerses: [], ties: [], cards: [], ambiances: [], songs: [] };
-  const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
+  const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false, widgetSentAt: null, widgetError: "" };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
@@ -52,6 +62,8 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
     status.pending = !!(await getDevice("notesPending", false));
+    status.widgetSentAt = await getDevice("widgetSentAt", null);
+    status.widgetError = await getDevice("widgetError", "");
   }
 
   // The read side the views use.
@@ -292,6 +304,46 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     } catch { /* kept in memory for this visit; picked again next time */ }
   }
 
+  // ---------- the widget ----------
+
+  // Plan Today ahead and save the planned days that changed (quietly, like
+  // saveDay: they go out with this sync or the next). Returns the plan.
+  async function planDays(ix, now = new Date()) {
+    const { plan, changed } = planAhead(ix, api(ix), data.days, dayKey(now));
+    if (changed.length) {
+      const at = now.toISOString();
+      for (const rec of changed) {
+        const r = { ...rec, editedAt: at };
+        const i = data.days.findIndex((d) => d.id === r.id);
+        if (i >= 0) data.days[i] = r; else data.days.push(r);
+      }
+      await putMine(changed.map((record) => ({ store: "days", record })), at);
+      if (running) visitedDuringSync = true;
+      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+    }
+    return plan;
+  }
+
+  // After a sync: write the widget's file when what it shows changed.
+  async function sendWidget(token, w) {
+    try {
+      const plan = await planDays(w.ix);
+      const body = widgetBody(w.ix, plan, w.open);
+      const key = bodyKey(body);
+      if (key === (await getDevice("widgetKey", null)) && !status.widgetError) return;
+      const now = new Date();
+      await writeWidget(token, widgetText(body, now), { message: `tane widget ${now.toISOString()}` });
+      await setDevice("widgetKey", key);
+      await setDevice("widgetSentAt", now.toISOString());
+      await delDevice("widgetError");
+      status.widgetSentAt = now.toISOString();
+      status.widgetError = "";
+    } catch (e) {
+      status.widgetError = e?.message || String(e);
+      try { await setDevice("widgetError", status.widgetError); } catch {}
+    }
+  }
+
   // ---------- sync ----------
 
   function scheduleSync() {
@@ -323,8 +375,11 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     status.syncing = true;
     visitedDuringSync = false;
     onChange();
+    const w = widget();
     try {
       const now = new Date();
+      // The planned days go out with this sync (planned again after the merge).
+      if (w?.ix) { try { await planDays(w.ix, now); } catch { /* planned again after the merge */ } visitedDuringSync = false; }
       const local = await dump(FILE_STORES);
       let merged = local;
       const { sha } = await mergeSync(token, (remote) => {
@@ -351,6 +406,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       await delDevice("notesSyncError");
       status.error = "";
       await load();
+      if (w?.ix) await sendWidget(token, w);
       return { ok: true, applied, message: `Notes synced.${applied ? ` ${applied} ${applied === 1 ? "record" : "records"} came from tane-data.` : ""}` };
     } catch (e) {
       status.error = e?.message || String(e);
@@ -372,5 +428,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setTie, saveVerse, setVerseWords, deleteVerse, setCard, gradeCard, setAmbiance, removeAmbiance, addSong, removeSong, playSong, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, planDays, saveNote, saveIdea, promote, deleteNote, deleteIdea, createCollection, renameCollection, deleteCollection, setCollected, setTie, saveVerse, setVerseWords, deleteVerse, setCard, gradeCard, setAmbiance, removeAmbiance, addSong, removeSong, playSong, setMark, recordVisit, saveDay, sync, autoSync, refresh, status, scheduleSync };
 }

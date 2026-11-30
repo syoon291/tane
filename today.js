@@ -176,14 +176,59 @@ export function dayValid(rec, ix) {
 
 // The merge resolver for days: the newer edit wins, and the ideas shown that
 // day add up from both devices, so "Another" on one never brings back an idea
-// the other already skipped.
+// the other already skipped. A planned day (planAhead) was never shown, so its
+// idea is not added to the other side's.
 export function combineDays(a, b) {
   const t = (r) => Date.parse(r?.editedAt ?? "") || 0;
-  const [win, lose] = t(b) > t(a) ? [b, a] : [a, b];
-  const shown = [...new Set([...(lose.shown || []), ...(win.shown || [])].filter((x) => typeof x === "string" && x !== win.ideaId)), win.ideaId];
+  // A day really shown on one device beats a day only planned on another, whatever the clocks say.
+  const [win, lose] = !a.planned !== !b.planned ? (a.planned ? [b, a] : [a, b]) : t(b) > t(a) ? [b, a] : [a, b];
+  const listOf = (r) => (r.planned ? [] : r.shown || []);
+  const shown = [...new Set([...listOf(lose), ...listOf(win)].filter((x) => typeof x === "string" && x !== win.ideaId)), win.ideaId];
   const out = { ...win, shown };
   // Unchanged for this device: hand back its own record, so a sync sees no change.
   return JSON.stringify(out) === JSON.stringify(a) ? a : out;
+}
+
+// ---------- planning ahead (the home screen widget) ----------
+
+// How many days, today included, are planned ahead for the widget.
+export const PLAN_DAYS = 7;
+
+// The day key n days after `key`.
+export function addDays(key, n) {
+  const d = new Date((dayNumber(key) + n) * DAY_MS);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+// The days from `key` on, picked ahead, so the widget can show the day's quote
+// before tane is opened that day, and Today then shows the same idea.
+//   today: a valid saved day stays as it is (it may already have been shown);
+//          none yet is picked now and saved as planned.
+//   later days: planned again every time, each one counting the days before it
+//          as shown, so the plan follows new marks and notes. A day that is not
+//          planned (shown on another phone with a fast clock) stays.
+// Returns { plan: [day records, in order], changed: [records to save] }; a
+// planned record is { id, ideaId, reason, shown: [ideaId], planned: true }.
+export function planAhead(ix, mine, days, key, n = PLAN_DAYS) {
+  const list = (days || []).filter((d) => d && typeof d.id === "string");
+  const plan = [], changed = [];
+  for (let k = 0; k < n; k++) {
+    const day = addDays(key, k);
+    const had = list.find((d) => d.id === day) ?? null;
+    let rec = had;
+    if (!dayValid(had, ix) || (k > 0 && had.planned)) {
+      const pick = pickToday(ix, mine, list.filter((d) => d.id !== day), day);
+      if (!pick) break;
+      rec = { id: day, ideaId: pick.ideaId, reason: pick.reason, shown: [pick.ideaId], planned: true };
+      if (!had || had.ideaId !== rec.ideaId || had.reason !== rec.reason || !had.planned) {
+        changed.push(rec);
+        const i = list.indexOf(had);
+        if (i >= 0) list[i] = rec; else list.push(rec);
+      } else rec = had;
+    }
+    plan.push(rec);
+  }
+  return { plan, changed };
 }
 
 // What the day shows: the quote (with its video), or else Claude's take, and

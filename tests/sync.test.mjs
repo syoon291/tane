@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchLibrary, checkAccess, readFile, reloadDue, looksLikeToken, SyncError, REPO, mergeSync, PATHS } from "../sync.js";
+import { fetchLibrary, checkAccess, readFile, reloadDue, looksLikeToken, SyncError, REPO, mergeSync, PATHS, writeWidget, WIDGET_PATH } from "../sync.js";
 
 const TOKEN = "github_pat_" + "a".repeat(30);
 const REPO_URL = `https://api.github.com/repos/${REPO}`;
@@ -123,5 +123,51 @@ test("notes sync refuses to write when tane-data is not private", async () => {
     return new Response("{}", { status: 404 });
   };
   await assert.rejects(mergeSync(TOKEN, () => "{}", { fetchFn }), (e) => e instanceof SyncError && e.code === "public");
+  assert.equal(puts, 0);
+});
+
+test("widget file: PUTs widget/today.json over its sha, retrying with the new sha on a conflict", async () => {
+  const W_URL = `${REPO_URL}/contents/${WIDGET_PATH}`;
+  const seen = [];
+  let puts = 0, version = 1;
+  const fetchFn = async (url, init = {}) => {
+    seen.push({ url, init });
+    if (url === W_URL && init.method === "PUT") {
+      puts++;
+      const body = JSON.parse(init.body);
+      if (puts === 1) { assert.equal(body.sha, "w-1"); version = 2; return new Response("{}", { status: 409 }); }
+      assert.equal(body.sha, "w-2");
+      assert.equal(Buffer.from(body.content, "base64").toString("utf8"), '{"days":[]}');
+      assert.match(body.message, /^tane widget/);
+      return new Response(JSON.stringify({ content: { sha: "w-3" } }), { status: 200 });
+    }
+    if (url === W_URL) return new Response(JSON.stringify({ sha: `w-${version}` }), { status: 200 });
+    if (url === REPO_URL) return new Response(JSON.stringify({ private: true }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  const out = await writeWidget(TOKEN, '{"days":[]}', { fetchFn });
+  assert.equal(out.sha, "w-3");
+  assert.equal(puts, 2);
+  assert.ok(PATHS.includes(WIDGET_PATH));
+  assert.ok(seen.every((s) => !s.url.includes(TOKEN)));
+});
+
+test("widget file: a first write sends no sha; a public tane-data gets nothing", async () => {
+  let body;
+  const fresh = async (url, init = {}) => {
+    if (init.method === "PUT") { body = JSON.parse(init.body); return new Response(JSON.stringify({ content: { sha: "n1" } }), { status: 201 }); }
+    if (url === REPO_URL) return new Response(JSON.stringify({ private: true }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  assert.equal((await writeWidget(TOKEN, "{}", { fetchFn: fresh })).sha, "n1");
+  assert.equal(body.sha, undefined);
+
+  let puts = 0;
+  const open = async (url, init = {}) => {
+    if (init.method === "PUT") puts++;
+    if (url === REPO_URL) return new Response(JSON.stringify({ private: false }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  await assert.rejects(writeWidget(TOKEN, "{}", { fetchFn: open }), (e) => e instanceof SyncError && e.code === "public");
   assert.equal(puts, 0);
 });

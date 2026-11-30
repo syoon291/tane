@@ -11,7 +11,7 @@ import { parseHash } from "../router.js";
 import { parentOf } from "../nav.js";
 import {
   dayKey, dayNumber, dayOf, eligibleIdeas, pickToday, dayRecord, dayValid, combineDays, dayContent,
-  lastShown, answeredOn, candidates, DEEPER_EVERY, DEEPER_AFTER_DAYS, RECENT_DAYS,
+  lastShown, answeredOn, candidates, DEEPER_EVERY, DEEPER_AFTER_DAYS, RECENT_DAYS, planAhead, addDays, PLAN_DAYS,
 } from "../today.js";
 import { todayPage, reasonLine } from "../today-view.js";
 
@@ -267,4 +267,75 @@ test("the reason is said in words", () => {
   const html = todayPage(ix, mine, { id: "2026-11-30", ideaId: i.id, reason: "deeper", shown: [i.id] }, [], "2026-11-30");
   assert.ok(html.includes("What you wrote before"));
   assert.ok(html.includes(">Go deeper<"));
+});
+
+// ---------- planning ahead (the widget) ----------
+
+test("addDays steps calendar days, across months and years", () => {
+  assert.equal(addDays("2026-11-30", 1), "2026-12-01");
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDays("2026-03-28", 2), "2026-03-30");
+  assert.equal(addDays("2026-12-01", 0), "2026-12-01");
+});
+
+test("planAhead picks a week, each day as Today would pick it once the days before were shown", () => {
+  const key = plainKey, mine = mineOf();
+  const { plan, changed } = planAhead(ix, mine, [], key);
+  assert.equal(plan.length, PLAN_DAYS);
+  assert.deepEqual(plan.map((r) => r.id), Array.from({ length: PLAN_DAYS }, (_, k) => addDays(key, k)));
+  assert.equal(changed.length, PLAN_DAYS);
+  assert.ok(plan.every((r) => r.planned && r.shown.length === 1 && r.shown[0] === r.ideaId));
+  // Each day is exactly Today's pick given the earlier planned days.
+  for (let k = 0; k < plan.length; k++) {
+    const p = pickToday(ix, mine, plan.slice(0, k), plan[k].id);
+    assert.deepEqual({ ideaId: plan[k].ideaId, reason: plan[k].reason }, p);
+  }
+  // Not the same idea twice in a week (the demo has enough ideas).
+  assert.equal(new Set(plan.map((r) => r.ideaId)).size, PLAN_DAYS);
+});
+
+test("planAhead keeps today's saved day and replans only later planned days", () => {
+  const key = plainKey, mine = mineOf();
+  const first = planAhead(ix, mine, [], key).plan;
+  // Planning again with the same data changes nothing.
+  assert.equal(planAhead(ix, mine, first, key).changed.length, 0);
+  // Today's day stays even when the owner now marks something Priority 1.
+  const other = eligibleIdeas(ix).find((i) => !first.some((r) => r.ideaId === i.id));
+  const marked = mineOf({ marks: [mark("idea", other.id, { priority: 1 })] });
+  const again = planAhead(ix, marked, first, key);
+  assert.equal(again.plan[0].ideaId, first[0].ideaId);
+  assert.equal(again.plan[1].ideaId, other.id);
+  assert.equal(again.plan[1].reason, "priority");
+  assert.ok(again.changed.every((r) => r.id > key));
+  // A day already shown (not planned) is never replanned, even a later one.
+  const shown = { id: addDays(key, 2), ideaId: first[4].ideaId, reason: "any", shown: [first[4].ideaId] };
+  const kept = planAhead(ix, mine, [...first.filter((r) => r.id !== shown.id), shown], key);
+  assert.equal(kept.plan[2], shown);
+});
+
+test("a planned day whose idea is retired is picked again; an empty library plans nothing", () => {
+  const key = plainKey;
+  const gone = { id: key, ideaId: "idea-0a1b10", reason: "fresh", shown: ["idea-0a1b10"], planned: true };
+  const { plan } = planAhead(ix, mineOf(), [gone], key);
+  assert.notEqual(plan[0].ideaId, "idea-0a1b10");
+  const empty = buildIndex(parseLibrary(JSON.stringify({ ...raw, ideas: [] })).library);
+  assert.deepEqual(planAhead(empty, mineOf({ index: empty }), [], key), { plan: [], changed: [] });
+});
+
+test("combineDays: a planned day's idea never counts as shown on the other side", () => {
+  const shownDay = { id: "2026-12-02", ideaId: "a", reason: "any", shown: ["a"], editedAt: "2026-12-02T08:00:00.000Z" };
+  const planned = { id: "2026-12-02", ideaId: "b", reason: "fresh", shown: ["b"], planned: true, editedAt: "2026-12-01T08:00:00.000Z" };
+  assert.deepEqual(combineDays(shownDay, planned).shown, ["a"]);
+  const replanned = { ...planned, ideaId: "c", shown: ["c"], editedAt: "2026-12-01T09:00:00.000Z" };
+  const out = combineDays(planned, replanned);
+  assert.equal(out.ideaId, "c");
+  assert.deepEqual(out.shown, ["c"]);
+  assert.equal(out.planned, true);
+  // A newer plan from another device never replaces a day really shown here.
+  const laterPlan = { ...planned, editedAt: "2026-12-03T08:00:00.000Z" };
+  for (const m of [combineDays(shownDay, laterPlan), combineDays(laterPlan, shownDay)]) {
+    assert.equal(m.ideaId, "a");
+    assert.equal(m.planned, undefined);
+    assert.deepEqual(m.shown, ["a"]);
+  }
 });

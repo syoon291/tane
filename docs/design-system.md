@@ -58,6 +58,10 @@ Collections (wave 4) are the owner's, so `--mine`: the collect line (`.collect-l
 
 The day's idea is a regular `.card` (source content). Its reason is a word chip (`.today-chip`): Priority 1 in the `--mine` fill (like the P badges), Go deeper in `--mine-soft` with a `--mine` outline, Not touched yet in the `--accent` fill, From your library in the quiet `--surface-2` fill; the word always says it. The claim is 22px serif; the quote uses `.quote`; an idea with no quote shows Claude's take in a `--claude-soft` box (`.today-take`). The question is 19px serif; the day's answers are the usual `--mine` note cards.
 
+### Home screen widget
+
+In the Data sheet: `.script-link` ("Show the script", an `--accent` 44px link) and `.widget-steps` (a disclosure whose summary is a 44px `--accent` row). The widget itself (Scriptable) uses its own colors that follow light and dark: a warm off-white or dark gray ground, the quote in Georgia italic in the ink color, the creator and claim in a softer gray, and "tane · Today" in the accent green.
+
 ## Icon
 
 A cream seed with one leaf on the accent green (`icons/icon.svg`, rounded; the PNGs are full-bleed squares for iOS and maskable use). `scripts/icons.mjs` draws all of them from one set of shapes, with no dependencies; the header mark in `index.html` uses the same geometry.

@@ -32,7 +32,7 @@ IndexedDB database `tane` (`db.js`, `DB_VERSION` 6). Upgrades add stores or inde
 
 Owner records are written only through `putMine` (stamps `editedAt`) and `delMine` (deletes and leaves a tombstone, in one transaction); sync applies its merge with `applyChanges`, which skips any record that changed on the device meanwhile.
 
-A separate database, `tane-device` (store `kv`), holds what belongs to this device only: the GitHub token (`githubToken`) and the notes sync state (`notesSha`, `notesSyncedAt`, `notesSyncError`, `notesPending`). It is never part of `dump()` or `replaceAll()`, so it never lands in a backup or a synced file, and an import never overwrites it.
+A separate database, `tane-device` (store `kv`), holds what belongs to this device only: the GitHub token (`githubToken`) and the notes sync state (`notesSha`, `notesSyncedAt`, `notesSyncError`, `notesPending`) and the widget's (`widgetKey`, `widgetSentAt`, `widgetError`; [widget.md](widget.md)). It is never part of `dump()` or `replaceAll()`, so it never lands in a backup or a synced file, and an import never overwrites it.
 
 ## Where things come from
 
