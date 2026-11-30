@@ -37,6 +37,7 @@ An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatab
 - The question (the idea's own prompt, else Claude's question), then the day's answers ("You wrote about this today", the notes themselves), and the buttons: Write about it (Write more once answered; opens the note sheet linked to the idea and the question), Another idea, Open the idea.
 - Earlier days: the last six days, each with "You wrote about it" when it was answered that day.
 - The "+" button on Today links the note to the day's idea.
+- Under the day's question, when verses are due: "N verses to review today", a row that opens the review ([verses.md](verses.md)).
 
 ## Design decisions
 

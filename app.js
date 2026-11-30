@@ -1,7 +1,8 @@
 // App shell: boots the store, picks the library to show (the demo with
 // ?demo=1, else the copy cached from tane-data), routes by URL hash and
-// renders #view: Today (the day's idea), Explore (source content) or Mine
-// (the owner's own). The Data
+// renders #view: Today (the day's idea), Explore (source content), Verses
+// (verses tied to themes and ideas, and memorizing them) or Mine (the
+// owner's own). The Data
 // sheet lives in data-view.js, the note sheet in note-sheet.js, the owner's
 // store and its sync in mine-store.js.
 import { $, esc, when, announce, downloadFile } from "./ui.js";
@@ -23,6 +24,9 @@ import { todayPage } from "./today-view.js";
 import { dayKey, pickToday, dayRecord, dayValid } from "./today.js";
 import { initCollectSheet, openCollect } from "./collect-sheet.js";
 import { TYPE_WORD, NOT_COLLECTED } from "./collections.js";
+import { renderVerses, versesResults, defaultFilter, versesOf } from "./verses-view.js";
+import { initVerseSheet, openVerseSheet } from "./verse-sheet.js";
+import { startSession, answer, isRetry, MODES } from "./memorize.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -40,6 +44,11 @@ const readView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" 
 const PRIO_KEY = "tane.priorityFirst";
 const readPrio = () => { try { return localStorage.getItem(PRIO_KEY) === "1"; } catch { return false; } };
 state.map = { view: readView(), show: "all", folder: "", collection: "", priorityFirst: readPrio() };
+// Verses: the tab's filter and search (this visit), the review session (memory
+// only: leaving mid-review just stops it) and the review's hint, remembered.
+const MODE_KEY = "tane.verseMode";
+const readMode = () => { try { return localStorage.getItem(MODE_KEY) === "blank" ? "blank" : "letters"; } catch { return "letters"; } };
+state.verses = { filter: null, query: "", session: null, mode: readMode() };
 // Collapsed entries and the collapsed "Your notes" section (collapse.js),
 // remembered on this device; a Set, so a background re-render keeps them.
 const storage = () => localStorage;
@@ -180,7 +189,7 @@ function render() {
   // button or search box.
   const a = document.activeElement;
   const keep = a && view.contains(a) ? (a.id ? `#${CSS.escape(a.id)}` : a.getAttribute("href") ? `[href="${CSS.escape(a.getAttribute("href"))}"]` : a.dataset.act ? `[data-act="${CSS.escape(a.dataset.act)}"]${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ""}` : a.hasAttribute("data-focus") ? "[data-focus]" : null) : null;
-  const caret = a?.id === "mine-q" ? a.selectionStart : null;
+  const caret = a?.id === "mine-q" || a?.id === "verses-q" ? a.selectionStart : null;
   // An opened "Claude's take" stays open through a re-render of the same page.
   const opened = new Set([...view.querySelectorAll("details[data-keep-open][open]")].map((d) => d.dataset.keepOpen));
   const route = parseHash(location.hash);
@@ -189,6 +198,8 @@ function render() {
     view.innerHTML = `<h2 class="page-title" tabindex="-1" data-focus>Something went wrong</h2><div class="card"><p>${esc(state.failed)}</p></div>`;
   } else if (route.tab === "mine") {
     view.innerHTML = renderMine(route, state.index, api, { query: state.mineQuery, syncLine: syncLine(), filter: state.mineFilter });
+  } else if (route.tab === "verses") {
+    view.innerHTML = renderVerses(route, state.index, api, versesOpts(route, api));
   } else if (!state.index) {
     view.innerHTML = welcome();
   } else if (route.tab === "today") {
@@ -264,7 +275,7 @@ function toast(text) {
 
 function exportMine(kind) {
   const m = mine.api();
-  const exp = buildExport({ notes: m.notes, myIdeas: m.ideas, collections: m.collections, collectionItems: m.members }, state.index);
+  const exp = buildExport({ notes: m.notes, myIdeas: m.ideas, collections: m.collections, collectionItems: m.members, myVerses: m.verseData.myVerses, verseTies: m.verseData.ties, verseCards: m.verseData.cards }, state.index);
   if (kind === "md") downloadFile(exportFileName("md"), toMarkdown(exp), "text/markdown");
   else downloadFile(exportFileName("json"), JSON.stringify(exp, null, 2), "application/json");
   toast("Export saved.");
@@ -339,6 +350,8 @@ let resumeHref = null;
 // off) and move focus to the new heading so a screen reader reads the new page.
 function navigated(e) {
   if (e?.oldURL != null) saveScroll(storage, scrollKey(new URL(e.oldURL).hash), window.scrollY);
+  // Leaving the review ends it; the next one starts fresh.
+  if (location.hash !== "#verses/review") state.verses.session = null;
   render();
   const route = parseHash(location.hash);
   trackOpen(route);
@@ -363,6 +376,91 @@ async function mark(el) {
     await mine.setMark(kind, id, { priority: p });
     announce(p ? `Priority ${p}: ${short}.` : `No priority: ${short}.`);
   }
+}
+
+// ---------- verses ----------
+
+// What the Verses screens get: the filter (Shared when a verse ties two
+// things, else All), the search, and the review (a due review starts by itself).
+function versesOpts(route, api) {
+  const v = state.verses;
+  if (!v.filter) v.filter = defaultFilter(state.index, api);
+  if (route.level === "review" && !v.session) v.session = startSession(api.cards);
+  return { filter: v.filter, query: v.query, session: v.session, mode: v.mode };
+}
+
+async function verseTie(el) {
+  const { key, ref, type, id, choice } = el.dataset;
+  await mine.setTie(key, ref, type, id, choice || null);
+  announce(choice === "kept" ? `Kept ${ref}.` : choice === "rejected" ? `Set aside ${ref}.` : `Undone: ${ref}.`);
+  // The verse may have moved to another list: keep focus near it.
+  (view.querySelector(`[data-act="verse-tie"][data-key="${CSS.escape(key)}"][data-id="${CSS.escape(id)}"]`) ?? view.querySelector(".verses-take summary") ?? view.querySelector("[data-focus]"))?.focus({ preventScroll: true });
+}
+
+async function verseCard(el) {
+  const { key, ref } = el.dataset;
+  const on = el.getAttribute("aria-pressed") !== "true";
+  if (!on && !confirm(`Stop memorizing ${ref}? Its progress goes with it.`)) return;
+  await mine.setCard(key, ref, on);
+  announce(on ? `Memorizing ${ref}: it is in today's review.` : `Stopped memorizing ${ref}.`);
+}
+
+async function deleteVerse(key) {
+  const v = versesOf(state.index, mineApi()).find((x) => x.key === key);
+  if (!v || !confirm(`Delete ${v.reference}, the places you tied it and its memorizing?`)) return;
+  await mine.deleteVerse(key);
+  toast("Verse deleted.");
+  location.hash = "#verses";
+}
+
+async function saveWords(form) {
+  const out = await mine.setVerseWords(form.dataset.key, form.dataset.ref, $("#verse-words-text").value);
+  const msg = $("#verse-words-msg");
+  const text = out.record?.text ? "Saved your words." : "Back to the suggested words.";
+  toast(text);
+  announce(text);
+  if (msg) { msg.textContent = text; msg.className = "msg good"; }
+}
+
+// Start a review: "due" (today's), "all" (practise every card, nothing
+// moves) or one verse's key (practise just it).
+function startReview(what) {
+  const cards = mine.api().cards;
+  if (what === "due") state.verses.session = startSession(cards);
+  else if (what === "all") state.verses.session = startSession(cards, { practice: true });
+  else state.verses.session = { ...startSession([], { practice: true }), ids: [what] };
+  if (location.hash === "#verses/review") { render(); focusReview("#review-ref"); } else location.hash = "#verses/review";
+}
+
+function focusReview(sel) {
+  (view.querySelector(sel) ?? view.querySelector("[data-focus]"))?.focus({ preventScroll: true });
+}
+
+function showVerse() {
+  const s = state.verses.session;
+  if (!s) return;
+  state.verses.session = { ...s, shown: true };
+  render();
+  focusReview("#review-words");
+}
+
+async function gradeVerse(got) {
+  const s = state.verses.session;
+  if (!s || s.at >= s.ids.length) return;
+  const key = s.ids[s.at];
+  // Practice and a second try in the same review move nothing.
+  state.verses.session = answer(s, got);
+  if (!s.practice && !isRetry(s)) await mine.gradeCard(key, got);
+  else render();
+  focusReview(state.verses.session.at >= state.verses.session.ids.length ? "#done-h" : "#review-ref");
+}
+
+function setVerseMode(mode) {
+  if (!MODES[mode]) return;
+  state.verses.mode = mode;
+  try { localStorage.setItem(MODE_KEY, mode); } catch { /* this visit only */ }
+  render();
+  announce(`Hint: ${MODES[mode]}.`);
 }
 
 // ---------- collections ----------
@@ -462,8 +560,18 @@ view.addEventListener("click", (e) => {
   if (act === "uncollect") uncollect(el);
   if (act === "col-delete") deleteCollection(el.dataset.id);
   if (act === "col-map") collectionOnMap(el.dataset.id);
+  if (act === "verse-tie") verseTie(el);
+  if (act === "verse-card") verseCard(el);
+  if (act === "verse-add") openVerseSheet({ type: el.dataset.type, id: el.dataset.id, label: el.dataset.label, typeLabel: { area: "Area", theme: "Theme", idea: "Idea" }[el.dataset.type] });
+  if (act === "verse-delete") deleteVerse(el.dataset.key);
+  if (act === "verse-filter") { state.verses.filter = el.dataset.id; render(); announce(`Showing: ${el.textContent.trim()}.`); }
+  if (act === "verse-mode") setVerseMode(el.dataset.id);
+  if (act === "review-start") startReview(el.dataset.id);
+  if (act === "review-show") showVerse();
+  if (act === "review-grade") gradeVerse(el.dataset.id === "got");
 });
 view.addEventListener("submit", (e) => {
+  if (e.target.id === "verse-words") { e.preventDefault(); saveWords(e.target); return; }
   if (e.target.id !== "col-rename") return;
   e.preventDefault();
   renameCollection(e.target);
@@ -477,6 +585,12 @@ view.addEventListener("change", (e) => {
 });
 // Search what you wrote: only the results redraw, so the box keeps focus.
 view.addEventListener("input", (e) => {
+  if (e.target.id === "verses-q") {
+    state.verses.query = e.target.value;
+    const out = $("#verses-results");
+    if (out) out.innerHTML = versesResults(state.index, mineApi(), state.verses.filter, state.verses.query);
+    return;
+  }
   if (e.target.id !== "mine-q") return;
   state.mineQuery = e.target.value;
   const out = $("#mine-results");
@@ -499,6 +613,7 @@ async function boot() {
   initDataSheet(app);
   initNoteSheet(app);
   initCollectSheet(app);
+  initVerseSheet(app);
   state.demo = new URLSearchParams(location.search).has("demo");
   mine = createMine({ demo: state.demo, onChange: () => render() });
   try {

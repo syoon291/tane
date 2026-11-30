@@ -18,10 +18,10 @@ Plain ES modules, no framework. `app.js` boots, picks the library, and renders `
 ## Shell
 
 - Navigation bar (`#navbar`, iOS style, sticky, safe-area aware): on the left the brand (seed mark + "tane", a link to `#explore`) at the top of a tab, or the **back control** on every level below it; in the middle the compact title; on the right the Data button (a tinted bar button), which opens the Data sheet (`data-view.js`, a `<dialog>` bottom sheet). app.js fills it on every render (`updateNav`).
-- Back control: a real link to the parent level (`nav.js` `parentOf`, so it works without history): an area goes to Areas, a theme to its area, an idea to its theme (a retired idea whose theme is gone, and an unknown id, to Areas), Discussions to Areas, a discussion to Discussions, an own idea to Mine. Today has none. It shows a chevron and the parent's name shortened at a word (`barLabel`, 24 characters), and its accessible name is "Back to <parent's full name>". While the compact title shows, the label gives way and ellipsizes, as in iOS.
+- Back control: a real link to the parent level (`nav.js` `parentOf`, so it works without history): an area goes to Areas, a theme to its area, an idea to its theme (a retired idea whose theme is gone, and an unknown id, to Areas), Discussions to Areas, a discussion to Discussions, an own idea to Mine, a verse and the review to Verses. Today has none. It shows a chevron and the parent's name shortened at a word (`barLabel`, 24 characters), and its accessible name is "Back to <parent's full name>". While the compact title shows, the label gives way and ellipsizes, as in iOS.
 - Large title: each screen's one `h2` is an iOS large title (34px; an idea's claim 26px serif). When it scrolls under the bar (an `IntersectionObserver` on the `h2`), the bar turns translucent with a hairline (`.scrolled`) and shows the compact title (`barLabel` of the h2, `aria-hidden`; the h2 stays the heading). With reduced motion the change has no fade.
 - Demo bar: shown while the demo library is active ("Demo library · made-up ideas, not yours", Leave demo).
-- Tab bar (fixed at the bottom): Today, Explore and Mine, the current one `aria-current="page"`. `router.js` `TABS` lists them. An empty hash opens Today; an unknown tab opens Explore.
+- Tab bar (fixed at the bottom): Today, Explore, Verses and Mine, the current one `aria-current="page"`. `router.js` `TABS` lists them. An empty hash opens Today; an unknown tab opens Explore.
 - The "+" button (fixed above the tab bar, `--mine`): a quick note linked to what is on screen ([notes.md](notes.md#the--quick-note-note-sheetjs)). A short toast confirms a save or delete (the live region speaks it).
 
 ## Routing
@@ -35,6 +35,9 @@ Plain ES modules, no framework. `app.js` boots, picks the library, and renders `
 | `#explore/idea/<id>` | An idea |
 | `#explore/discussions` | Claude's discussions (tensions between ideas) |
 | `#explore/discussion/<id>` | One discussion |
+| `#verses` | Verses: memorizing, shared verses, yours, all ([verses.md](verses.md)) |
+| `#verses/verse/<key>` | One verse (its key is its normalized reference) |
+| `#verses/review` | The memorization review |
 | `#mine` | Mine: what the owner wrote ([notes.md](notes.md#mine-tab-mine-viewjs)) |
 | `#mine/idea/<id>` | One of the owner's own ideas |
 | `#mine/collection/<id>` | One of the owner's collections ([collections.md](collections.md)) |
@@ -62,6 +65,7 @@ Explore opens on the **map** (`map-view.js` draws it, `map-model.js` decides wha
 - **Area**: its themes with "N ideas · from M videos" (map or list), then Claude's take and Your notes.
 - **Theme**: its active ideas (claim, "from N videos") (map or list), then Claude's take and Your notes.
 - **Idea**: the claim (and detail when present), then the source block: the videos (title, creator, summary, key points, quotes, "Open in TikTok" with `target="_blank" rel="noopener noreferrer"`), connected ideas grouped by kind (Supports / Contradicts / Builds on, each with a text label, a shaped mark and its color, the direction, and the one-line why), "Write about it" prompts, and "Part of" (core beliefs and threads, a thread's title above its question). Each video and quote has "+ Note", each question "Write". After the source block, a separate "Your notes" section in the `--mine` style (it collapses to "Your notes (N)", and each entry collapses on its own; see [notes.md](notes.md#collapsed-state-collapsejs)): the owner's own ideas and notes linked to this idea (or one of its videos or quotes), newest first, each with "You · <date>" and its kind ("Disagrees with this"), and "Write a note". Area and theme pages show "Your notes" only when something links there.
+- **Verses**: area (when a verse is tied there), theme and idea pages carry a collapsed "Verses (N)" section under Claude's take: keep or set aside each suggestion, add your own, Memorize ([verses.md](verses.md)).
 - **Claude's take**: area, theme and idea pages carry a collapsed `<details>` "Claude's take" (under the title on an idea page; under the map or list on area and theme pages), in the `--claude` style with a "Claude · perspective" label and a sparkle mark, apart from both the videos' block and "Your notes". Opened: the verdict (word, never color alone), the take, "A better version" when there is one, "Claude asks" and Reply (see [notes.md](notes.md#replying-to-claudes-take)); an idea page also lists the discussions it is a side of. An opened take stays open through a background re-render (`data-keep-open`). Pages show no section when Claude has nothing on the item.
 - **Discussions**: a `--claude` row under the areas leads to the list; a discussion page shows its sides as regular idea rows ("from the videos"), Claude's take collapsed, Reply, and "Your notes" (replies to it).
 - Retired ideas are left out of lists but open by id with a "retired" badge; when their theme is gone the breadcrumb is Areas › idea.
@@ -85,7 +89,7 @@ Opening an item (every navigation and boot) records a visit; scroll is saved whe
 
 ## Data sheet
 
-Library section: when not linked, the token steps and the token form; when linked, last loaded / exported times, the idea count, the last error, Reload and Unlink; in demo mode, Leave the demo. "Your notes" section (linked, not demo): last synced, the last error, Sync now. Backup section: export and import (see [data-flow.md](data-flow.md#backup)). Messages go to a `role="status"` line in the sheet.
+Library section: when not linked, the token steps and the token form; when linked, last loaded / exported times, the idea count, the last error, Reload and Unlink; in demo mode, Leave the demo. "Verses" section (when the library has verses): what the suggested words are and the NIV notice. "Your notes" section (linked, not demo): last synced, the last error, Sync now. Backup section: export and import (see [data-flow.md](data-flow.md#backup)). Messages go to a `role="status"` line in the sheet.
 
 ## Library choice at boot
 

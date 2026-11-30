@@ -15,8 +15,13 @@
 //   core    [{ id, belief, ideaIds }]
 //   perspectives [{ id, target, verdict: "holds up" | "mixed" | "push back", take, better?, question }]
 //   discussions  [{ id, title, sides: [idea ids], take, question }]
+//   verses  [{ id, reference, text, text_source: "model", targets: [{ target, why }] }]
+//   verses_notice  the NIV copyright notice, shown wherever verses appear
 // perspectives and discussions are Claude's take (written ahead of time on the
-// computer, never in the app): a third voice, read-only like the rest.
+// computer, never in the app): a third voice, read-only like the rest. verses
+// are suggestions from the same export (verses.js has the owner's side).
+
+import { normalizeReference, refKey } from "./verses.js";
 
 export const SCHEMA = "tane-library";
 export const VERSION = 1;
@@ -62,7 +67,7 @@ export function parseLibrary(input) {
   for (const k of ["areas", "themes", "ideas", "videos"]) {
     if (!Array.isArray(data[k])) return { ok: false, error: `The library file has no "${k}" list.` };
   }
-  for (const k of ["links", "threads", "core", "perspectives", "discussions"]) {
+  for (const k of ["links", "threads", "core", "perspectives", "discussions", "verses"]) {
     if (data[k] !== undefined && !Array.isArray(data[k])) return { ok: false, error: `The library file's "${k}" is not a list.` };
   }
 
@@ -100,6 +105,16 @@ export function parseLibrary(input) {
     discussions: cleanList(data.discussions, (d) => (str(d.take) && str(d.title) ? {
       id: id(d.id), title: str(d.title), sides: ids(d.sides), take: str(d.take), question: str(d.question),
     } : null), c),
+    // A verse needs a reference; its targets are kept once each, in order.
+    verses: cleanList(data.verses, (v) => {
+      const reference = normalizeReference(v.reference) || str(v.reference);
+      if (!reference) return null;
+      const seen = new Set();
+      const targets = (Array.isArray(v.targets) ? v.targets : []).filter(isObj).map((t) => ({ target: id(t.target), why: str(t.why) }))
+        .filter((t) => t.target && !seen.has(t.target) && seen.add(t.target));
+      return { id: id(v.id) || `verse-${refKey(reference)}`, reference, text: str(v.text), textSource: str(v.text_source) || "model", targets };
+    }, c),
+    versesNotice: str(data.verses_notice),
   };
   return { ok: true, library, skipped: c.skipped };
 }
@@ -182,6 +197,21 @@ export function buildIndex(library) {
   const discussionsByIdea = new Map();
   for (const d of discussions) for (const i of d.sides) push(discussionsByIdea, i, d);
 
+  // Verses: each target typed (theme, idea or area); a target not in the
+  // library is dropped, and a verse left with none goes away. The same
+  // reference twice is one verse (the first text wins, the targets join).
+  const verseByKey = new Map();
+  for (const v of library.verses ?? []) {
+    const targets = v.targets.map((t) => ({ ...t, type: typeOf(t.target) })).filter((t) => t.type);
+    const key = refKey(v.reference);
+    const had = verseByKey.get(key);
+    if (had) { for (const t of targets) if (!had.targets.some((x) => x.target === t.target)) had.targets.push(t); continue; }
+    if (targets.length) verseByKey.set(key, { ...v, targets });
+  }
+  const verses = [...verseByKey.values()];
+  const versesByTarget = new Map();
+  for (const v of verses) for (const t of v.targets) push(versesByTarget, t.target, { verse: v, why: t.why });
+
   return {
     generatedAt: library.generatedAt,
     areas,
@@ -204,6 +234,10 @@ export function buildIndex(library) {
     discussions,
     discussion: (k) => discussion.get(k) ?? null,
     discussionsOf: (ideaId) => discussionsByIdea.get(ideaId) ?? [],
+    verses,
+    verseByKey: (key) => verseByKey.get(key) ?? null,
+    versesOf: (targetId) => versesByTarget.get(targetId) ?? [],
+    versesNotice: library.versesNotice ?? "",
     // The saved-video folder a theme came from (for later filters).
     folderOf: (themeId) => theme.get(themeId)?.folder || "",
     ideaCount: (ideaId) => idea.get(ideaId)?.videoIds.length ?? 0,
@@ -214,7 +248,7 @@ export function buildIndex(library) {
       const t = theme.get(idea.get(ideaId)?.themeId) ?? null;
       return { theme: t, area: t ? area.get(t.areaId) ?? null : null };
     },
-    totals: { areas: areas.length, themes: theme.size, ideas: active.length, videos: new Set(active.flatMap((i) => i.videoIds)).size, threads: threads.length, core: core.length, perspectives: perspective.size, discussions: discussions.length },
+    totals: { areas: areas.length, themes: theme.size, ideas: active.length, videos: new Set(active.flatMap((i) => i.videoIds)).size, threads: threads.length, core: core.length, perspectives: perspective.size, discussions: discussions.length, verses: verses.length },
   };
 }
 

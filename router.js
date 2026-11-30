@@ -10,16 +10,19 @@
 //   #mine                    everything the owner wrote
 //   #mine/idea/<id>          one of the owner's own ideas
 //   #mine/collection/<id>    one of the owner's collections
+//   #verses                  the verses: memorizing, shared, yours, all
+//   #verses/verse/<key>      one verse (its key is its normalized reference)
+//   #verses/review           the memorization review
 // Pure functions, unit-tested under `node --test`.
 
 // The tabs this version shows, in tab bar order. An empty hash opens Today;
 // an unknown tab opens Explore.
-export const TABS = ["today", "explore", "mine"];
+export const TABS = ["today", "explore", "verses", "mine"];
 export const LEVELS = ["area", "theme", "idea", "discussion"];
-const TAB_LEVELS = { today: [], explore: LEVELS, mine: ["idea", "collection"] };
+const TAB_LEVELS = { today: [], explore: LEVELS, mine: ["idea", "collection"], verses: ["verse"] };
 // Levels that are a list with no id.
-const TAB_LISTS = { today: [], explore: ["discussions"], mine: [] };
-const TAB_HOME = { today: "home", explore: "areas", mine: "home" };
+const TAB_LISTS = { today: [], explore: ["discussions"], mine: [], verses: ["review"] };
+const TAB_HOME = { today: "home", explore: "areas", mine: "home", verses: "home" };
 const HOME = { tab: "explore", level: "areas", id: null };
 const TODAY = { tab: "today", level: "home", id: null };
 

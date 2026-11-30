@@ -40,7 +40,7 @@
     <a href="./#explore">Leave demo</a>
   </div>
 
-  <!-- One view at a time; Today joins Explore and Mine in a later phase (router.js TABS). -->
+  <!-- One view at a time: Today, Explore, Verses or Mine (router.js TABS). -->
   <main id="view" tabindex="-1"></main>
   <div id="announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="toast" class="toast" aria-hidden="true" hidden></div>
@@ -51,6 +51,7 @@
   <nav class="tabs" aria-label="Tabs">
     <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>Today</a>
     <a href="#explore" data-tab="explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Explore</a>
+    <a href="#verses" data-tab="verses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg>Verses</a>
     <a href="#mine" data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5h4L19.5 9a2.8 2.8 0 0 0-4-4L5 15.5z"/><path d="M13.5 7l3.5 3.5"/></svg>Mine</a>
   </nav>
 
@@ -62,6 +63,10 @@
   </dialog>
   <dialog id="collect-dialog" class="note-dialog" aria-labelledby="collect-title">
     <div class="sheet mine-sheet" id="collect-sheet"></div>
+  </dialog>
+
+  <dialog id="verse-dialog" class="note-dialog" aria-labelledby="verse-title">
+    <div class="sheet mine-sheet" id="verse-sheet"></div>
   </dialog>
 
   <input id="import-file" type="file" accept="application/json,.json" hidden>

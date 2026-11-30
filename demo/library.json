@@ -827,5 +827,128 @@
       "take": "A full calendar hides an empty day, and boredom shows up once it is emptied. Doing less invites exactly the boredom the other idea asks you to stay with.",
       "question": "When your day empties out, what do you do with it?"
     }
-  ]
+  ],
+  "verses": [
+    {
+      "id": "verse-demo01",
+      "reference": "Proverbs 3:5-6",
+      "text": "Placeholder words for the demo, standing in for this verse so there is something to practise with.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "theme-1a2b3c",
+          "why": "A made-up reason: choosing fewer paths and trusting the one you are on."
+        },
+        {
+          "target": "idea-0a1b01",
+          "why": "A made-up reason: room opens when you stop steering everything."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo02",
+      "reference": "Psalm 46:10",
+      "text": "Placeholder line: a quiet stand-in for the verse, short enough to learn on the bus.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "idea-0a1b02",
+          "why": "A made-up reason: stillness as part of the work."
+        },
+        {
+          "target": "theme-2b3c4d",
+          "why": "A made-up reason: staying with the quiet instead of filling it."
+        },
+        {
+          "target": "idea-0a1b06",
+          "why": "A made-up reason: putting the phone down to listen."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo03",
+      "reference": "Matthew 11:28",
+      "text": "Placeholder text for the demo, not the verse: open the reference to read the real words.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "idea-0a1b02",
+          "why": "A made-up reason: rest offered, not earned."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo04",
+      "reference": "James 1:19",
+      "text": "Placeholder words, made up for the demo, about listening first and speaking second.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "theme-5e6f7a",
+          "why": "A made-up reason: a call to hear people out."
+        },
+        {
+          "target": "idea-0a1b0c",
+          "why": "A made-up reason: listening before advising."
+        },
+        {
+          "target": "idea-0a1b0d",
+          "why": "A made-up reason: slowness as a gift to the other person."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo05",
+      "reference": "Proverbs 18:17",
+      "text": "Placeholder sentence for trying the app; the real verse is one tap away.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "idea-0a1b0e",
+          "why": "A made-up reason: hearing the other side at its strongest."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo06",
+      "reference": "2 Corinthians 5:17",
+      "text": "Placeholder words in place of the verse, made up so the demo has no Bible text in it.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "theme-3c4d5e",
+          "why": "A made-up reason: becoming someone new."
+        },
+        {
+          "target": "idea-0a1b0a",
+          "why": "A made-up reason: a new telling of an old story."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo07",
+      "reference": "Ecclesiastes 3:1",
+      "text": "Placeholder: a made-up line standing in for the verse.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "idea-0a1b04",
+          "why": "A made-up reason: a season for each thing, not everything at once."
+        }
+      ]
+    },
+    {
+      "id": "verse-demo08",
+      "reference": "Lamentations 3:22-23",
+      "text": "Placeholder words for the demo; each morning brings another try at learning them.",
+      "text_source": "model",
+      "targets": [
+        {
+          "target": "idea-0a1b0b",
+          "why": "A made-up reason: kindness after a failure."
+        }
+      ]
+    }
+  ],
+  "verses_notice": "Demo verses: real references with made-up placeholder words, not Bible text. Tap NIV to read each verse on Bible Gateway."
 }

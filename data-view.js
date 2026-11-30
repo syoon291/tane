@@ -96,6 +96,17 @@ function librarySection(st) {
   </section>`;
 }
 
+// The verses' copyright notice (from the library) and where their words come from.
+function versesSection(st) {
+  const ix = st.index;
+  if (!ix?.verses?.length) return "";
+  return `<section class="sheet-sec" aria-labelledby="verses-h">
+    <h3 id="verses-h">Verses</h3>
+    <p class="hint">${esc(plural(ix.verses.length, "verse"))} suggested for your themes and ideas. Their words were suggested along with them and are not checked against a Bible: tap NIV beside a verse to read it on Bible Gateway, and use your own words on a verse's page.</p>
+    ${ix.versesNotice ? `<p class="verse-notice">${esc(ix.versesNotice)}</p>` : ""}
+  </section>`;
+}
+
 // Notes sync: what the owner writes goes to tane-data app/latest.json.
 function notesSection(st) {
   if (st.demo || !st.linked) return "";
@@ -118,6 +129,7 @@ async function renderSheet() {
     <div class="sheet-head"><h2 id="data-title">Data</h2>${closeBtn}</div>
     <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
     ${librarySection(st)}
+    ${versesSection(st)}
     ${notesSection(st)}
     <section class="sheet-sec" aria-labelledby="backup-h">
       <h3 id="backup-h">Backup</h3>

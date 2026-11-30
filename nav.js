@@ -8,7 +8,8 @@
 //   discussion            -> Discussions
 //   an own idea (Mine)    -> Mine
 //   a collection (Mine)   -> Mine
-// The top of a tab (Today, Areas, Mine) and the welcome screen have no back.
+//   a verse, the review   -> Verses
+// The top of a tab (Today, Areas, Verses, Mine) and the welcome screen have no back.
 import { hrefFor } from "./router.js";
 
 const AREAS = { href: hrefFor(), label: "Areas" };
@@ -17,6 +18,7 @@ const AREAS = { href: hrefFor(), label: "Areas" };
 // Returns { href, label } or null.
 export function parentOf(route, ix) {
   if (route.tab === "today") return null;
+  if (route.tab === "verses") return route.level === "verse" || route.level === "review" ? { href: "#verses", label: "Verses" } : null;
   if (route.tab === "mine") return route.level === "idea" || route.level === "collection" ? { href: "#mine", label: "Mine" } : null;
   if (!ix || route.level === "areas") return null;
   if (route.level === "area" || route.level === "discussions") return AREAS;
