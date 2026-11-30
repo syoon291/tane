@@ -8,23 +8,29 @@
 // Device keys (tane-device, never synced): notesSha (the app/latest.json
 // version this device last wrote), notesSyncedAt, notesSyncError, notesPending
 // (something written here has not reached tane-data yet).
+//
+// Progress (progress.js): marks (covered, priority) are written like notes and
+// sync a few seconds later. Visits are written on every page open but never
+// start a sync of their own: they only set notesPending, so they ride along
+// with the next one (a note, a mark, leaving the app, the daily sync).
 import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
 import { mergeSync, reloadDue } from "./sync.js";
 import { mineAbout, promote as promoteNote } from "./notes.js";
+import { markId, markRecord, visitRecord, RESOLVERS } from "./progress.js";
 
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
 
 export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false } = {}) {
-  const data = { notes: [], ideas: [] };
+  const data = { notes: [], ideas: [], marks: [], visits: [] };
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false };
-  let timer = null, running = null, again = false;
+  let timer = null, running = null, again = false, visitedDuringSync = false;
 
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas] = await Promise.all([getAll("notes"), getAll("myIdeas")]);
+    [data.notes, data.ideas, data.marks, data.visits] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits")]);
     status.syncedAt = await getDevice("notesSyncedAt", null);
     status.error = await getDevice("notesSyncError", "");
     status.linked = !!(await getDevice(TOKEN, null));
@@ -40,12 +46,16 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       note: (id) => data.notes.find((n) => n.id === id) ?? null,
       idea: (id) => data.ideas.find((m) => m.id === id) ?? null,
       about: (type, id) => { const r = mineAbout(type, id, data.notes, data.ideas, ix); return { notes: r.notes, ideas: r.ideas }; },
+      marks: data.marks,
+      visits: data.visits,
+      mark: (kind, id) => data.marks.find((m) => m.id === markId(kind, id)) ?? null,
+      visit: (kind, id) => data.visits.find((v) => v.id === markId(kind, id)) ?? null,
     };
   }
 
   // Memory writes for the demo, stamped like db.js does.
   function memWrite(writes, dels, at) {
-    const list = (store) => (store === "notes" ? data.notes : data.ideas);
+    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits })[store];
     for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
     for (const { store, record } of writes) {
       const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
@@ -83,6 +93,26 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     return write(writes, [{ store: "myIdeas", key: id }]);
   }
 
+  // Covered and priority, set by hand: saved and synced like a note.
+  function setMark(kind, id, change) {
+    const prev = data.marks.find((m) => m.id === markId(kind, id)) ?? null;
+    return write([{ store: "marks", record: markRecord(prev, kind, id, change) }]);
+  }
+
+  // One more open of an item. No re-render and no sync of its own: the record
+  // is updated in memory, saved, and goes out with the next sync.
+  async function recordVisit(kind, id, now = new Date()) {
+    const i = data.visits.findIndex((v) => v.id === markId(kind, id));
+    const record = { ...visitRecord(i >= 0 ? data.visits[i] : null, kind, id, now), editedAt: now.toISOString() };
+    if (i >= 0) data.visits[i] = record; else data.visits.push(record);
+    if (demo) return;
+    try {
+      await putMine([{ store: "visits", record }], record.editedAt);
+      if (running) visitedDuringSync = true;
+      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+    } catch { /* a lost visit is only a lost "recent" entry */ }
+  }
+
   // ---------- sync ----------
 
   function scheduleSync() {
@@ -112,6 +142,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     status.linked = !!token;
     if (!token) return { ok: false, message: "Link tane-data in the Data sheet to sync your notes." };
     status.syncing = true;
+    visitedDuringSync = false;
     onChange();
     try {
       const now = new Date();
@@ -123,7 +154,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
           const parsed = parseBackup(remote.text);
           // Never write over a copy this app cannot read (corrupt, or from a newer tane).
           if (!parsed.ok) throw new Error(`The notes in tane-data (app/latest.json) cannot be used: ${parsed.error} Nothing was changed.`);
-          merged = mergeStores(local, parsed.backup.stores, KEY_PATHS);
+          merged = mergeStores(local, parsed.backup.stores, KEY_PATHS, RESOLVERS);
         }
         return JSON.stringify(buildBackup(merged, now), null, 2);
       }, { message: `tane sync ${now.toISOString()}` });
@@ -136,7 +167,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
         await setDevice("notesSyncedAt", now.toISOString());
         status.syncedAt = now.toISOString();
         // Only what was dumped went out: a write after the dump keeps it pending.
-        if (!again) await delDevice("notesPending");
+        if (!again && !visitedDuringSync) { await delDevice("notesPending"); status.pending = false; }
       } else again = true;
       await delDevice("notesSyncError");
       status.error = "";
@@ -162,5 +193,5 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // After a link, unlink, or a backup import.
   async function refresh() { await load(); onChange(); }
 
-  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, sync, autoSync, refresh, status, scheduleSync };
+  return { load, api, saveNote, saveIdea, promote, deleteNote, deleteIdea, setMark, recordVisit, sync, autoSync, refresh, status, scheduleSync };
 }

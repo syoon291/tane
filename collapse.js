@@ -7,6 +7,11 @@
 
 export const FOLD_KEY = "tane.folds";
 export const NOTES_FOLD = "your-notes";
+// Mine's "My queue" section (collapsed when the key is in the set, like the rest).
+export const QUEUE_FOLD = "queue";
+// Areas' "Recent and most visited" starts collapsed: this key in the set means
+// the owner opened it (app.js "unfold").
+export const JUMP_OPEN = "jump-back-open";
 // Enough for years of notes; the oldest choices drop off first.
 export const MAX_FOLDS = 500;
 

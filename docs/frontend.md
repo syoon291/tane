@@ -41,7 +41,7 @@ Ids are URI-encoded. Every row and breadcrumb is a real link, so browser back (a
 
 ## Explore
 
-Explore opens on the **map** (`map-view.js` draws it, `map-model.js` decides what is on it); a **Map | List** toggle above the areas, area and theme levels switches to the plain list of the same level (for fast reading and screen readers). The choice is remembered on the device (`localStorage` `tane.exploreView`, read in a try, so a blocked storage just means Map). The Map | List toggle is an iOS segmented control; going up a level is the navigation bar's back control.
+Explore opens on the **map** (`map-view.js` draws it, `map-model.js` decides what is on it); a **Map | List** toggle above the areas, area and theme levels switches to the plain list of the same level (for fast reading and screen readers). The choice is remembered on the device (`localStorage` `tane.exploreView`, read in a try, so a blocked storage just means Map). A "Priority first" chip beside the toggle (remembered in `localStorage` `tane.priorityFirst`) sorts the list with prioritized items first and, on the map, fades the nodes without a priority. The Map | List toggle is an iOS segmented control; going up a level is the navigation bar's back control.
 
 ### The map
 
@@ -50,17 +50,21 @@ Explore opens on the **map** (`map-view.js` draws it, `map-model.js` decides wha
 - The owner's own ideas are `--mine` diamonds with their words underneath, joined by a dash-dot `--mine` line to what they link to on that level (an idea, or the theme or area holding it; a video or quote counts as its ideas). One linked only to the area or theme on screen sits on its own; one with no links shows on the areas level. Tap opens it in Mine. A small `--mine` dot on a bubble or idea means the owner wrote about it.
 - Filters (this visit only): All, I've written about, Not yet touched, My ideas only (chips), and a Folder select (the saved-video folder of the themes; shown when there are two or more). They count and show only matching ideas (an area or theme the owner wrote about directly still shows under the first and last); "Not yet touched" hides own ideas. Nothing left: "Nothing here matches these filters" with Show everything. The list view is never filtered.
 - Layout (`layout()` in `map-model.js`): nodes start on a golden-angle spiral, lines pull, a weak pull keeps the map round, overlaps are pushed apart, x stays inside the width. No randomness: the same data always draws the same map.
+- Progress on the map: a P1-P3 tag, a check for covered and a ring for visited on bubbles and dots, each explained in the key (shapes and words, never colour alone).
 - Each bubble and dot is an SVG `<a href>` with a full `aria-label` ("Attention and time, 2 themes, 6 ideas, you wrote once about it"); lines are `aria-hidden`. The SVG is `role="group"` labelled "Map of <level>. Tap ... to zoom in."
 
 ### Levels (the list view, and the parts around the map)
 
-- **Areas**: name, summary, "N themes · M ideas"; a source line (when the library was loaded, or "Demo library").
+- **Areas**: a Continue card and the folded "Recent and most visited" above the list ([progress.md](progress.md#screens-progress-viewjs-html-strings)); name, summary, "N themes · M ideas"; a source line (when the library was loaded, or "Demo library").
+- **Area, theme and idea pages**: a marks bar under the title (Mark covered, Priority None/1/2/3); rows carry P1-P3, Covered and Visited badges.
 - **Area**: its themes with "N ideas · from M videos" (map or list), then Claude's take and Your notes.
 - **Theme**: its active ideas (claim, "from N videos") (map or list), then Claude's take and Your notes.
 - **Idea**: the claim (and detail when present), then the source block: the videos (title, creator, summary, key points, quotes, "Open in TikTok" with `target="_blank" rel="noopener noreferrer"`), connected ideas grouped by kind (Supports / Contradicts / Builds on, each with a text label, a shaped mark and its color, the direction, and the one-line why), "Write about it" prompts, and "Part of" (core beliefs and threads, a thread's title above its question). Each video and quote has "+ Note", each question "Write". After the source block, a separate "Your notes" section in the `--mine` style (it collapses to "Your notes (N)", and each entry collapses on its own; see [notes.md](notes.md#collapsed-state-collapsejs)): the owner's own ideas and notes linked to this idea (or one of its videos or quotes), newest first, each with "You · <date>" and its kind ("Disagrees with this"), and "Write a note". Area and theme pages show "Your notes" only when something links there.
 - **Claude's take**: area, theme and idea pages carry a collapsed `<details>` "Claude's take" (under the title on an idea page; under the map or list on area and theme pages), in the `--claude` style with a "Claude · perspective" label and a sparkle mark, apart from both the videos' block and "Your notes". Opened: the verdict (word, never color alone), the take, "A better version" when there is one, "Claude asks" and Reply (see [notes.md](notes.md#replying-to-claudes-take)); an idea page also lists the discussions it is a side of. An opened take stays open through a background re-render (`data-keep-open`). Pages show no section when Claude has nothing on the item.
 - **Discussions**: a `--claude` row under the areas leads to the list; a discussion page shows its sides as regular idea rows ("from the videos"), Claude's take collapsed, Reply, and "Your notes" (replies to it).
 - Retired ideas are left out of lists but open by id with a "retired" badge; when their theme is gone the breadcrumb is Areas › idea.
+
+Opening an item (every navigation and boot) records a visit; scroll is saved when leaving and restored only when opened from Continue, Recent or Most visited. See [progress.md](progress.md#when-things-are-written).
 
 ## Breadcrumb
 

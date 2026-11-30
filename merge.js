@@ -10,6 +10,9 @@
 //   a record is dropped when a tombstone for its key is at least as new as the
 //   record, so a delete on one device is not undone by the other. A record
 //   edited after the delete is kept. Tombstones are never pruned (each is tiny).
+// - A store can have its own resolver instead (resolvers[store](mine, theirs)
+//   -> the merged record): visits (progress.js combineVisits) combine field by
+//   field, so an open on one device never undoes one on another.
 
 export const TOMBSTONES = "deleted";
 
@@ -37,8 +40,9 @@ export function withTombstones(stores) {
 const keyOf = (r, kp) => JSON.stringify(r[kp]);
 
 // local, remote: { storeName: [records] }. keyPaths: { storeName: keyPath }.
+// resolvers (optional): { storeName: (mine, theirs) => merged record }.
 // Returns the merged { storeName: [records] }, every store of either side.
-export function mergeStores(local, remote, keyPaths) {
+export function mergeStores(local, remote, keyPaths, resolvers = {}) {
   const names = [...new Set([...Object.keys(local || {}), ...Object.keys(remote || {})])];
   const tombs = new Map();
   for (const t of [...(local?.[TOMBSTONES] ?? []), ...(remote?.[TOMBSTONES] ?? [])]) {
@@ -55,7 +59,8 @@ export function mergeStores(local, remote, keyPaths) {
     for (const r of remote?.[name] ?? []) {
       const k = keyOf(r, kp);
       const mine = recs.get(k);
-      recs.set(k, mine && editedMs(r) <= editedMs(mine) ? mine : r);
+      const resolve = resolvers[name];
+      recs.set(k, !mine ? r : resolve ? resolve(mine, r) : editedMs(r) <= editedMs(mine) ? mine : r);
     }
     out[name] = [...recs.values()].filter((r) => {
       const t = tombs.get(tombstoneId(name, r[kp]));

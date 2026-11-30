@@ -509,6 +509,66 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .key-ghost { width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 50%; background: var(--surface-2); }
 .map-empty { text-align: center; }
 
+/* ---------- progress (progress-view.js): the owner's marks, Continue, My queue ---------- */
+/* Covered and priority are the owner's own: --mine, always with a word.
+   "Visited" is kept by the app: muted. */
+.row-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 1px; }
+.prio-badge, .covered-badge, .visited-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; font: 600 12px/1.6 var(--sans); letter-spacing: .02em; }
+.prio-badge { background: var(--mine); color: var(--mine-ink); }
+.covered-badge { background: var(--mine-soft); color: var(--mine); }
+.visited-badge { border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.marks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; }
+.mark-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--mine); background: var(--surface); color: var(--mine); font: 600 15px/1.2 var(--sans); }
+.mark-btn[aria-pressed="true"] { background: var(--mine); color: var(--mine-ink); }
+.mark-btn:active { opacity: .7; }
+.prio-pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 210px; }
+.prio-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.prio-seg { flex: 1; }
+.prio-seg .seg-btn { min-height: 44px; padding: 4px 8px; }
+.prio-seg .seg-btn[aria-pressed="true"]:not([data-value="0"]) { background: var(--mine); color: var(--mine-ink); }
+/* Continue: one card at the top of Areas, then Recent and Most visited, collapsed. */
+.resume-card { position: relative; display: grid; gap: 1px; margin: 0 0 6px; padding: 10px 36px 10px 14px; border-radius: var(--radius); background: var(--surface); border-left: 4px solid var(--mine); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.resume-card::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--chevron); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.resume-card:active { background: var(--pressed); }
+.resume-label { font: 600 12px/1.4 var(--sans); color: var(--mine); text-transform: uppercase; letter-spacing: .04em; }
+.resume-title { font: 600 17px/1.3 var(--sans); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.resume-title.claim { font-family: var(--serif); }
+.resume-ctx { font-size: 13px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jump { margin: 0 0 6px; }
+.jump h3, .queue-section h3 { margin: 0; padding: 0; }
+.jump .fold-title, .queue-section .fold-title { padding: 0 16px; color: var(--muted); }
+.jump .fold-chev { border-color: var(--muted); }
+.jump-h, .queue-h { margin: 8px 0 4px; padding: 0 16px; font: 600 13px/1.35 var(--sans); color: var(--muted); }
+.rows.compact .row { padding-top: 8px; padding-bottom: 8px; }
+.rows.compact .row-title { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* My queue (Mine): each row opens the item; the round button covers it. */
+.queue-section { margin: 4px 0 8px; }
+.queue-section .fold-title, .queue-section .fold-title .count { color: var(--mine); }
+.queue-h { color: var(--mine); }
+.queue-row { display: flex; align-items: center; }
+.queue-row .row { flex: 1; min-width: 0; padding-right: 12px; }
+.queue-row .row::after { display: none; }
+.queue-check { flex: none; width: 44px; height: 44px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--mine); background: var(--surface); color: var(--mine); font: 700 18px/1 var(--sans); }
+.queue-check[aria-pressed="true"] { background: var(--mine); color: var(--mine-ink); }
+.queue-check:not([aria-pressed="true"]) span[aria-hidden] { opacity: .35; }
+.queue-check.remove { width: auto; padding: 0 12px; border-radius: 22px; font-size: 14px; }
+.queue-row.done .row-title { text-decoration: line-through; color: var(--muted); }
+.queue-row.missing .row-title { color: var(--muted); font-style: italic; }
+/* Map marks: a ring for a visited idea, a "P1" tag, a check for covered. */
+.map-bar { display: flex; align-items: center; gap: 8px; }
+.map-bar .seg { flex: 1; }
+.map-bar .prio-first { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.node .visited-ring { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.node .prio-tag rect { fill: var(--mine); stroke: var(--surface); stroke-width: 1.5; }
+.node .prio-tag text { fill: var(--mine-ink); font: 700 10.5px/1 var(--sans); }
+.node .covered-tag circle { fill: var(--mine); stroke: var(--surface); stroke-width: 1.5; }
+.node .covered-tag path { fill: none; stroke: var(--mine-ink); stroke-width: 1.9; }
+.node.prio .bubble, .node.prio .dot { stroke-width: 3; }
+.node.dim { opacity: .3; }
+.key-prio { width: auto; height: auto; border: 0; padding: 0 5px; border-radius: 8px; background: var(--mine); color: var(--mine-ink); font: 700 10.5px/1.5 var(--sans); }
+.key-covered { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--mine); color: var(--mine-ink); font: 700 10px/15px var(--sans); text-align: center; }
+.key-visited { width: 12px; height: 12px; border: 1.4px solid var(--muted); border-radius: 50%; }
+
 @media (prefers-reduced-motion: reduce) {
   .map-svg { transition: none; }
   .map.map-in .map-svg { animation: none; }

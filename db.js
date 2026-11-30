@@ -5,12 +5,12 @@
 import { TOMBSTONES, tombstoneId, withTombstones } from "./merge.js";
 
 export const DB_NAME = "tane";
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
-export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", [TOMBSTONES]: "id" };
+export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", [TOMBSTONES]: "id" };
 
 // UPGRADES[n] moves a database from version n to n+1.
-const UPGRADES = [
+export const UPGRADES = [
   (db) => {
     // Key-value app facts: { key, value }. Never in a backup.
     db.createObjectStore("meta", { keyPath: KEY_PATHS.meta });
@@ -30,6 +30,13 @@ const UPGRADES = [
     // v2 (phase 2, notes sync): tombstones, so a delete travels through sync:
     // { id: "<store>:<key as JSON>", store, key, at (ISO time deleted) }.
     db.createObjectStore(TOMBSTONES, { keyPath: KEY_PATHS[TOMBSTONES] });
+  },
+  (db) => {
+    // v3 (wave 2, progress; progress.js has the record shapes): marks, set by
+    // hand (covered, priority 1-3), and visits, kept by the app (first and
+    // last open, open count). Both are owner stores: backed up and synced.
+    db.createObjectStore("marks", { keyPath: KEY_PATHS.marks });
+    db.createObjectStore("visits", { keyPath: KEY_PATHS.visits });
   },
 ];
 
