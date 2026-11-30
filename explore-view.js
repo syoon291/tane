@@ -56,10 +56,10 @@ export function claudeTake(ix, targetId, mine, on) {
   const body = p ? `
       ${p.verdict ? `<p class="verdict verdict-${VERDICT_CLASS[p.verdict]}"><span class="visually-hidden">Verdict: </span>${esc(VERDICT_LABEL[p.verdict])}</p>` : ""}
       <p class="take">${esc(p.take)}</p>
-      ${p.better ? `<h4>A better version</h4><p class="better">${esc(p.better)}</p>` : ""}
-      ${p.question ? `<h4>Claude asks</h4><p class="claude-q">${esc(p.question)}</p>` : ""}
+      ${p.better ? `<h3>A better version</h3><p class="better">${esc(p.better)}</p>` : ""}
+      ${p.question ? `<h3>Claude asks</h3><p class="claude-q">${esc(p.question)}</p>` : ""}
       ${replyBtn(mine, "perspective", p.id, on)}` : "";
-  const also = discs.length ? `<h4>In Claude's discussions</h4><ul class="claude-discs">${discs.map((d) => `<li><a href="${hrefFor("discussion", d.id)}">${esc(d.title)}</a></li>`).join("")}</ul>` : "";
+  const also = discs.length ? `<h3>In Claude's discussions</h3><ul role="list" class="claude-discs">${discs.map((d) => `<li><a href="${hrefFor("discussion", d.id)}">${esc(d.title)}</a></li>`).join("")}</ul>` : "";
   return `<details class="claude-take" data-keep-open="take-${esc(targetId)}">
     <summary>${claudeLabel()}<span class="claude-title">Claude's take</span></summary>
     <div class="claude-body">${body}${also}</div>
@@ -87,8 +87,8 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null, mine = nu
     <p class="sub">${plural(t.areas, "area")} · ${plural(t.themes, "theme")} · ${plural(t.ideas, "idea")} from ${plural(t.videos, "video")}</p>
     ${continueSection(ix, mine)}
     ${bar}
-    ${map ?? (items ? `<ul class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
-    ${ix.discussions.length ? `<h3 id="discs-h">Discussions</h3><ul class="rows" aria-labelledby="discs-h"><li><a class="row claude-row" href="${hrefFor("discussions")}">
+    ${map ?? (items ? `<ul role="list" class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
+    ${ix.discussions.length ? `<h3 id="discs-h">Discussions</h3><ul role="list" class="rows" aria-labelledby="discs-h"><li><a class="row claude-row" href="${hrefFor("discussions")}">
       ${claudeLabel("discussions")}
       <span class="row-title">Where ideas pull against each other</span>
       <span class="row-meta">${plural(ix.discussions.length, "discussion")}</span>
@@ -115,7 +115,7 @@ export function areaPage(ix, areaId, mine, { bar = "", map = null, prioFirst = f
     ${marksBar("area", a.id, mine, a.name)}
     ${bar}
     ${map ?? `<h3 id="themes-h">Themes</h3>
-    ${items ? `<ul class="rows" aria-labelledby="themes-h">${items}</ul>` : `<p class="card empty">No themes in this area yet.</p>`}`}
+    ${items ? `<ul role="list" class="rows" aria-labelledby="themes-h">${items}</ul>` : `<p class="card empty">No themes in this area yet.</p>`}`}
     ${claudeTake(ix, a.id, mine, a.name)}
     ${versesSection(ix, mine, "area", a.id, a.name)}
     ${musicSection(ix, mine, "area", a.id, a.name)}
@@ -138,7 +138,7 @@ export function themePage(ix, themeId, mine, { bar = "", map = null, prioFirst =
     ${marksBar("theme", t.id, mine, t.name)}
     ${bar}
     ${map ?? `<h3 id="ideas-h">Ideas</h3>
-    ${items ? `<ul class="rows" aria-labelledby="ideas-h">${items}</ul>` : `<p class="card empty">No ideas in this theme yet.</p>`}`}
+    ${items ? `<ul role="list" class="rows" aria-labelledby="ideas-h">${items}</ul>` : `<p class="card empty">No ideas in this theme yet.</p>`}`}
     ${claudeTake(ix, t.id, mine, t.name)}
     ${versesSection(ix, mine, "theme", t.id, t.name)}
     ${musicSection(ix, mine, "theme", t.id, t.name)}
@@ -146,12 +146,12 @@ export function themePage(ix, themeId, mine, { bar = "", map = null, prioFirst =
 }
 
 function videoCard(v, mine) {
-  const keys = v.keyIdeas.length ? `<h5>Key points</h5><ul class="keys">${v.keyIdeas.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "";
+  const keys = v.keyIdeas.length ? `<h5>Key points</h5><ul role="list" class="keys">${v.keyIdeas.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "";
   const name = v.title || (v.creator ? `A video by ${v.creator}` : "A saved video");
-  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id && mine ? `<span class="item-btns">${noteBtn(mine, "quote", q.id, "this quote")}${collectBtn(mine, "quote", q.id, q.text, "this quote")}</span>` : ""}</div>`).join("");
+  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id && mine ? `<span class="item-btns">${noteBtn(mine, "quote", q.id, `the quote "${shorten(q.text, 40)}"`)}${collectBtn(mine, "quote", q.id, q.text, `the quote "${shorten(q.text, 40)}"`)}</span>` : ""}</div>`).join("");
   const link = v.url ? `<a class="btn ghost open-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open in TikTok<span class="visually-hidden"> (opens a new tab)</span></a>` : "";
   return `<li class="card video">
-    <div class="video-head"><h4>${esc(name)}</h4>${mine ? `<span class="item-btns">${noteBtn(mine, "video", v.id, "this video")}${collectBtn(mine, "video", v.id, name, "this video")}</span>` : ""}</div>
+    <div class="video-head"><h4>${esc(name)}</h4>${mine ? `<span class="item-btns">${noteBtn(mine, "video", v.id, name)}${collectBtn(mine, "video", v.id, name, name)}</span>` : ""}</div>
     ${v.creator ? `<p class="creator">${esc(v.creator)}</p>` : ""}
     ${v.summary ? `<p>${esc(v.summary)}</p>` : ""}
     ${keys}
@@ -191,12 +191,12 @@ export function ideaPage(ix, ideaId, mine) {
   const videos = ix.videosOf(i.id);
   const prompts = i.prompts.length ? `<section class="block" aria-labelledby="prompts-h">
       <h3 id="prompts-h">Write about it</h3>
-      <ul class="prompts">${i.prompts.map((p) => `<li><span>${esc(p.text)}</span>${mine && p.id ? `<button class="link-btn note-on" type="button" data-act="note" data-type="idea" data-id="${esc(i.id)}" data-prompt="${esc(p.id)}">Write<span class="visually-hidden"> about this question</span></button>` : ""}</li>`).join("")}</ul>
+      <ul role="list" class="prompts">${i.prompts.map((p) => `<li><span>${esc(p.text)}</span>${mine && p.id ? `<button class="link-btn note-on" type="button" data-act="note" data-type="idea" data-id="${esc(i.id)}" data-prompt="${esc(p.id)}">Write<span class="visually-hidden"> about: ${esc(shorten(p.text, 60))}</span></button>` : ""}</li>`).join("")}</ul>
     </section>` : "";
   const threads = ix.threadsOf(i.id), core = ix.coreOf(i.id);
   const partOf = threads.length || core.length ? `<section class="block" aria-labelledby="partof-h">
       <h3 id="partof-h">Part of</h3>
-      <ul class="part-of">
+      <ul role="list" class="part-of">
         ${core.map((b) => `<li class="card"><p class="eyebrow">Core belief</p><p class="claim">${esc(b.belief)}</p><p class="row-meta">across ${plural(b.ideaIds.length, "idea")}</p></li>`).join("")}
         ${threads.map((th) => `<li class="card"><p class="eyebrow">Thread</p>${th.title ? `<p class="thread-title">${esc(th.title)}</p>` : ""}<p class="claim">${esc(th.question)}</p><p class="row-meta">across ${plural(th.ideaIds.length, "idea")}</p></li>`).join("")}
       </ul>
@@ -217,7 +217,7 @@ export function ideaPage(ix, ideaId, mine) {
     <div class="source">
       ${videos.length ? `<section class="block" aria-labelledby="videos-h">
         <h3 id="videos-h">From the videos</h3>
-        <ul class="videos">${videos.map((v) => videoCard(v, mine)).join("")}</ul>
+        <ul role="list" class="videos">${videos.map((v) => videoCard(v, mine)).join("")}</ul>
       </section>` : ""}
       ${linksSection(ix, i.id)}
       ${prompts}
@@ -239,7 +239,7 @@ export function discussionsPage(ix) {
     ${heading("Discussions")}
     ${crumbs([AREAS, { label: "Discussions" }])}
     <p class="sub">Places where ideas from your videos pull against each other, as Claude sees them. Open one to see both sides and reply.</p>
-    ${items ? `<ul class="rows">${items}</ul>` : `<p class="card empty">No discussions in this library yet.</p>`}`;
+    ${items ? `<ul role="list" class="rows">${items}</ul>` : `<p class="card empty">No discussions in this library yet.</p>`}`;
 }
 
 export function discussionPage(ix, id, mine) {
@@ -259,13 +259,13 @@ export function discussionPage(ix, id, mine) {
     ${crumbs([AREAS, DISCUSSIONS, { label: shorten(d.title) }])}
     <div class="source">
       <h3 id="sides-h">${d.sides.length === 2 ? "The two sides" : "The sides"}, from the videos</h3>
-      <ul class="rows" aria-labelledby="sides-h">${sides}</ul>
+      <ul role="list" class="rows" aria-labelledby="sides-h">${sides}</ul>
     </div>
     <details class="claude-take" data-keep-open="disc-${esc(d.id)}">
       <summary>${claudeLabel()}<span class="claude-title">Claude's take</span></summary>
       <div class="claude-body">
         <p class="take">${esc(d.take)}</p>
-        ${d.question ? `<h4>Claude asks</h4><p class="claude-q">${esc(d.question)}</p>` : ""}
+        ${d.question ? `<h3>Claude asks</h3><p class="claude-q">${esc(d.question)}</p>` : ""}
         ${replyBtn(mine, "discussion", d.id, d.title)}
       </div>
     </details>

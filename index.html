@@ -24,6 +24,7 @@
        title (shown once the page's large title scrolls under the bar; the h2 in
        #view is the real heading), and the Data button. app.js fills it. -->
   <header class="top" id="navbar">
+    <h1 class="visually-hidden">tane</h1>
     <div class="nav-lead">
       <a class="brand" id="nav-brand" href="#explore"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><ellipse cx="236" cy="320" rx="88" ry="118" transform="rotate(28 236 320)"/><path d="M296 190 A86 86 0 0 1 400 104 A86 86 0 0 1 296 190 Z"/><path class="stem" d="M291 226 L297 188"/></svg>tane</a>
       <a class="nav-back" id="nav-back" href="#explore" hidden><svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10 2L2 10.5 10 19"/></svg><span id="nav-back-label">Areas</span></a>
@@ -35,7 +36,7 @@
       </button>
     </div>
   </header>
-  <div id="demo-bar" class="demo-bar" role="note" hidden>
+  <div id="demo-bar" class="demo-bar" role="region" aria-label="Demo library" hidden>
     <span><b>Demo library</b> · made-up ideas, not yours</span>
     <a href="./#explore">Leave demo</a>
   </div>

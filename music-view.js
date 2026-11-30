@@ -64,7 +64,7 @@ function soundsPart(ix, type, id) {
   }).join("");
   return `<h4>Sounds from your videos${s.from ? ` <span class="row-meta">from ${esc(short(s.from.name, 40))}</span>` : ""}</h4>
     <p class="hint">The songs most used in the TikToks behind this ${s.from ? "theme" : TYPE_WORD[type]}. Find one you like on Spotify, then set it as the ambiance or add it to your songs.</p>
-    <ul class="sound-list">${items}</ul>`;
+    <ul role="list" class="sound-list">${items}</ul>`;
 }
 
 function songItem(s, name) {
@@ -83,7 +83,7 @@ function songsPart(mine, type, id, name) {
   return `<div class="songs-part">
     <h4>Your songs${list.length ? ` <span class="count">(${list.length})</span>` : ""}</h4>
     <p class="hint">${list.length ? `Your own picks for this ${TYPE_WORD[type]}, most played first: playing one from here counts it.` : `Your own picks for this ${TYPE_WORD[type]}: the songs that fit it for you. The ones you play most rise to the top.`}</p>
-    ${list.length ? `<ol class="song-list">${list.map((s) => songItem(s, name)).join("")}</ol>` : ""}
+    ${list.length ? `<ol role="list" class="song-list">${list.map((s) => songItem(s, name)).join("")}</ol>` : ""}
     <button class="btn ghost music-set mine-ghost" type="button" data-act="song-add" data-type="${esc(type)}" data-id="${esc(id)}" data-label="${esc(name)}" aria-haspopup="dialog">+ Add a song<span class="visually-hidden"> to ${esc(name)}</span></button>
   </div>`;
 }
@@ -126,6 +126,6 @@ export function mineMusicSection(ix, mine) {
   }).join("");
   return `<section class="block music-mine" aria-labelledby="music-h">
     <h3 id="music-h">Music <span class="count">(${list.length})</span></h3>
-    <ul class="rows" aria-labelledby="music-h">${rows}</ul>
+    <ul role="list" class="rows" aria-labelledby="music-h">${rows}</ul>
   </section>`;
 }

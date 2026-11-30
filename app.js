@@ -5,7 +5,7 @@
 // owner's own). The Data
 // sheet lives in data-view.js, the note sheet in note-sheet.js, the owner's
 // store and its sync in mine-store.js.
-import { $, esc, when, announce, downloadFile } from "./ui.js";
+import { $, esc, when, announce, downloadFile, keepOpenerFocus } from "./ui.js";
 import { get, put, getDevice, setDevice, delDevice } from "./db.js";
 import { parseLibrary, buildIndex, plural } from "./library.js";
 import { parseHash } from "./router.js";
@@ -656,17 +656,33 @@ view.addEventListener("change", (e) => {
   }
 });
 // Search what you wrote: only the results redraw, so the box keeps focus.
+// A screen reader hears how many match once typing pauses, not the whole list.
+let searchSay = null;
+function sayMatches(out, query, items) {
+  clearTimeout(searchSay);
+  if (!query.trim()) return;
+  searchSay = setTimeout(() => {
+    const n = out.querySelectorAll(items).length;
+    announce(n ? `${n} ${n === 1 ? "match" : "matches"}.` : "No matches.");
+  }, 700);
+}
 view.addEventListener("input", (e) => {
   if (e.target.id === "verses-q") {
     state.verses.query = e.target.value;
     const out = $("#verses-results");
-    if (out) out.innerHTML = versesResults(state.index, mineApi(), state.verses.filter, state.verses.query);
+    if (out) {
+      out.innerHTML = versesResults(state.index, mineApi(), state.verses.filter, state.verses.query);
+      sayMatches(out, state.verses.query, ".verse-rows > li");
+    }
     return;
   }
   if (e.target.id !== "mine-q") return;
   state.mineQuery = e.target.value;
   const out = $("#mine-results");
-  if (out) out.innerHTML = mineResults(state.index, mineApi(), state.mineQuery, state.mineFilter);
+  if (out) {
+    out.innerHTML = mineResults(state.index, mineApi(), state.mineQuery, state.mineFilter);
+    sayMatches(out, state.mineQuery, ".mine-list > li");
+  }
 });
 $("#data-btn").addEventListener("click", () => openDataSheet());
 $("#note-btn").addEventListener("click", quickNote);
@@ -687,6 +703,7 @@ async function boot() {
   initCollectSheet(app);
   initVerseSheet(app);
   initMusicSheet(app);
+  keepOpenerFocus(["#note-dialog", "#collect-dialog", "#verse-dialog", "#music-dialog"].map((id) => $(id)));
   initPlayer();
   state.demo = new URLSearchParams(location.search).has("demo");
   mine = createMine({ demo: state.demo, onChange: () => render(), widget: () => (state.index && !state.demo ? { ix: state.index, open: appLink(location) } : null) });

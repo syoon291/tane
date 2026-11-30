@@ -39,7 +39,7 @@ function linkList(rec, ix, mine, here) {
     const name = r.href ? `<a href="${esc(r.href)}">${esc(r.label)}</a>` : `<span class="${r.missing ? "missing" : ""}">${esc(r.label)}</span>`;
     return `<li class="${r.source ? "to-source" : "to-mine"}"><span class="link-kind">${esc(KIND_LABEL[l.kind])}</span> ${name} <span class="link-type">${esc(r.typeLabel)}${r.retired ? " · retired" : ""}</span></li>`;
   }).join("");
-  return items ? `<ul class="mine-links" aria-label="Linked to">${items}</ul>` : "";
+  return items ? `<ul role="list" class="mine-links" aria-label="Linked to">${items}</ul>` : "";
 }
 
 // "Replying to Claude's take on <item>": what a reply answers.
@@ -70,8 +70,8 @@ export function noteCard(n, ix, mine, here = null, opts = {}) {
     ${!here && (!n.links || !n.links.length) ? `<p class="hint">A free-standing thought, not linked to anything.</p>` : ""}
     ${idea ? `<p class="made-into">Made into <a href="${esc(mineHref(idea.id))}">your idea</a></p>` : ""}
     <div class="card-acts">
-      ${opts.remove ? removeBtn(opts.remove, "note", n.id, "this note") : collectBtn(mine, "note", n.id, firstLine(n.text), "this note")}
-      <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> this note</span></button>
+      ${opts.remove ? removeBtn(opts.remove, "note", n.id, `the note "${firstLine(n.text, 40)}"`) : collectBtn(mine, "note", n.id, firstLine(n.text), `the note "${firstLine(n.text, 40)}"`)}
+      <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> the note "${esc(firstLine(n.text, 40))}"</span></button>
     </div>`)}
   </li>`;
 }
@@ -100,7 +100,7 @@ export function yourNotes(type, id, ix, mine, { always = false } = {}) {
   return `<section class="mine-section${shut ? " folded" : ""}" aria-labelledby="mine-h">
       <h3 id="mine-h"><button class="fold-title" type="button" data-act="fold" data-id="${NOTES_FOLD}" aria-expanded="${!shut}" aria-controls="mine-body"><span>Your notes${count ? ` <span class="count">(${count})</span>` : ""}</span><span class="fold-chev" aria-hidden="true"></span></button></h3>
       <div class="fold-body" id="mine-body"${shut ? " hidden" : ""}>
-        ${list ? `<ul class="mine-list">${list}</ul>` : `<p>Nothing yet. What you write here stays yours, apart from what the videos say.</p>`}
+        ${list ? `<ul role="list" class="mine-list">${list}</ul>` : `<p>Nothing yet. What you write here stays yours, apart from what the videos say.</p>`}
         <button class="btn mine-btn" type="button" data-act="note" data-type="${esc(type)}" data-id="${esc(id)}">Write a note</button>
       </div>
     </section>`;
@@ -121,8 +121,8 @@ export function mineResults(ix, mine, query = "", filter = "all") {
   if (query.trim() && !ideas.length && !notes.length) return `<p class="card empty">Nothing you wrote matches “${esc(query.trim())}”${filter === "replies" ? " among your replies to Claude" : ""}.</p>`;
   if (filter === "replies" && !ideas.length && !notes.length) return `<p class="card empty">No replies to Claude yet. Open “Claude's take” on an area, theme or idea and tap Reply.</p>`;
   return `
-    ${ideas.length ? `<section aria-labelledby="my-ideas-h"><h3 id="my-ideas-h">Your ideas <span class="count">${ideas.length}</span></h3><ul class="mine-list">${ideas.map((m) => ideaCard(m, ix, mine)).join("")}</ul></section>` : ""}
-    ${notes.length ? `<section aria-labelledby="notes-h"><h3 id="notes-h">Notes <span class="count">${notes.length}</span></h3><ul class="mine-list">${notes.map((n) => noteCard(n, ix, mine)).join("")}</ul></section>` : ""}`;
+    ${ideas.length ? `<section aria-labelledby="my-ideas-h"><h3 id="my-ideas-h">Your ideas <span class="count">${ideas.length}</span></h3><ul role="list" class="mine-list">${ideas.map((m) => ideaCard(m, ix, mine)).join("")}</ul></section>` : ""}
+    ${notes.length ? `<section aria-labelledby="notes-h"><h3 id="notes-h">Notes <span class="count">${notes.length}</span></h3><ul role="list" class="mine-list">${notes.map((n) => noteCard(n, ix, mine)).join("")}</ul></section>` : ""}`;
 }
 
 // syncLine: a short status of the notes sync (already escaped HTML), or "".
@@ -138,7 +138,7 @@ export function minePage(ix, mine, { query = "", syncLine = "", filter = "all" }
     ${total ? `<div class="search"><label for="mine-q" class="visually-hidden">Search what you wrote</label><input id="mine-q" type="search" placeholder="Search what you wrote" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filters}
     ${total ? `<div class="fold-all"><button class="link-btn" type="button" data-act="fold-all" data-id="collapse">Collapse all</button><button class="link-btn" type="button" data-act="fold-all" data-id="expand">Expand all</button></div>` : ""}
-    <div id="mine-results" aria-live="polite">${mineResults(ix, mine, query, filter)}</div>
+    <div id="mine-results">${mineResults(ix, mine, query, filter)}</div>
     ${syncLine ? `<p class="hint sync-line">${syncLine}</p>` : ""}
     <section class="block export" aria-labelledby="export-h">
       <h3 id="export-h">Export</h3>
@@ -169,8 +169,8 @@ export function myIdeaPage(id, ix, mine) {
       ${crumbs(short)}
       ${collectLine(mine, "myIdea", m.id, m.text)}
       ${linkList(m, ix, mine) ? `<h3>Grew from</h3>${linkList(m, ix, mine)}` : `<p class="hint">Not linked to anything yet.</p>`}
-      ${from ? `<h3>From your note</h3><ul class="mine-list">${noteCard(from, ix, mine)}</ul>` : m.fromNote ? `<p class="hint">It came from a note you since deleted.</p>` : ""}
-      ${building.length || about.ideas.length ? `<h3>Building on it</h3><ul class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...building.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}
+      ${from ? `<h3>From your note</h3><ul role="list" class="mine-list">${noteCard(from, ix, mine)}</ul>` : m.fromNote ? `<p class="hint">It came from a note you since deleted.</p>` : ""}
+      ${building.length || about.ideas.length ? `<h3>Building on it</h3><ul role="list" class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...building.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}
       <div class="btn-row">
         <button class="btn mine-btn" type="button" data-act="edit-idea" data-id="${esc(m.id)}">Edit</button>
         <button class="btn ghost" type="button" data-act="note" data-type="myIdea" data-id="${esc(m.id)}">Write a note on it</button>
@@ -199,7 +199,7 @@ export function collectionsSection(ix, mine) {
   return `<section class="queue-section collections-section${shut ? " folded" : ""}" aria-labelledby="cols-h">
       <h3 id="cols-h"><button class="fold-title" type="button" data-act="fold" data-id="${COLLECTIONS_FOLD}" aria-expanded="${!shut}" aria-controls="cols-body"><span>Collections${cols.length ? ` <span class="count">(${cols.length})</span>` : ""}</span><span class="fold-chev" aria-hidden="true"></span></button></h3>
       <div class="fold-body" id="cols-body"${shut ? " hidden" : ""}>
-        ${rows ? `<ul class="rows">${rows}</ul>` : `<p class="hint queue-empty">Your own folders. Tap “+ Add to collection” on an idea (or “+ Collect” on a video, a quote or a note), or start one here.</p>`}
+        ${rows ? `<ul role="list" class="rows">${rows}</ul>` : `<p class="hint queue-empty">Your own folders. Tap “+ Add to collection” on an idea (or “+ Collect” on a video, a quote or a note), or start one here.</p>`}
         ${where}
         <button class="btn ghost new-col" type="button" data-act="col-new">New collection</button>
       </div>
@@ -230,9 +230,9 @@ export function collectionPage(id, ix, mine) {
     const hid = `col-${g.type}-h`;
     if (g.type === "note") {
       const cards = g.items.map(({ member, item }) => (item.missing ? `<li class="mine-card note"><p class="hint">A note you since deleted.</p>${removeBtn(c.id, "note", member.itemId, "it")}</li>` : noteCard(item.record, ix, mine, null, { remove: c.id }))).join("");
-      return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul class="mine-list" aria-labelledby="${hid}">${cards}</ul>`;
+      return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul role="list" class="mine-list" aria-labelledby="${hid}">${cards}</ul>`;
     }
-    return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul class="rows queue" aria-labelledby="${hid}">${g.items.map((x) => memberRow(c.id, x)).join("")}</ul>`;
+    return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul role="list" class="rows queue" aria-labelledby="${hid}">${g.items.map((x) => memberRow(c.id, x)).join("")}</ul>`;
   }).join("");
   const onMap = ix && list.some((m) => ["idea", "video", "quote", "myIdea"].includes(m.type));
   return `

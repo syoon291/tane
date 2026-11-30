@@ -114,7 +114,7 @@ function legend(model, mine) {
   if (model.nodes.some((x) => marked(x)?.priority)) items.push(`<li><span class="key key-prio" aria-hidden="true">P1</span>Your priority</li>`);
   if (model.nodes.some((x) => marked(x)?.covered)) items.push(`<li><span class="key key-covered" aria-hidden="true">✓</span>Covered</li>`);
   if (model.nodes.some((x) => kindOf(x) === "idea" && mine?.visit?.("idea", x.id))) items.push(`<li><span class="key key-visited" aria-hidden="true"></span>Visited</li>`);
-  return items.length ? `<ul class="map-legend" aria-label="Key">${items.join("")}</ul>` : "";
+  return items.length ? `<ul role="list" class="map-legend" aria-label="Key">${items.join("")}</ul>` : "";
 }
 
 // The map for one level (with its filters, the SVG and the key).
