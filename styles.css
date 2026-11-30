@@ -239,7 +239,7 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 .kind-contradicts .link-item { border-left-color: var(--contradicts); }
 .kind-extends .link-item { border-left-color: var(--extends); }
 .link-dir { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }
-.link-item a { display: inline-block; padding: 8px 0; font-size: 17px; line-height: 1.6; color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
+.link-item a { display: inline-block; min-height: 44px; box-sizing: border-box; padding: 8px 0; font-size: 17px; line-height: 1.6; color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
 .why { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 
 /* The owner's own content: its own accent, always apart from the video content. */
