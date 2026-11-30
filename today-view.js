@@ -34,6 +34,9 @@ export function reasonLine(reason, c, mine, key) {
   return { cls: "any", text: "From your library", more: "" };
 }
 
+// The video a take or an idea without quotes comes from.
+const fromLine = (v, open) => (v ? `<p class="today-from">${v.title ? esc(v.title) : "A saved video"}${v.creator ? ` · <span class="creator">${esc(v.creator)}</span>` : ""}${open ? ` ${open}` : ""}</p>` : "");
+
 function quoteBlock(c) {
   const v = c.video;
   const open = v?.url ? `<a class="today-open" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open in TikTok<span class="visually-hidden"> (opens a new tab)</span></a>` : "";
@@ -48,9 +51,9 @@ function quoteBlock(c) {
     return `<div class="today-take">
       <p class="claude-label"><span class="claude-mark" aria-hidden="true"></span>Claude · perspective</p>
       <p class="take">${esc(c.take.take)}</p>
-    </div>${v ? `<p class="today-from">${v.title ? esc(v.title) : "A saved video"}${v.creator ? ` · <span class="creator">${esc(v.creator)}</span>` : ""}${open ? ` ${open}` : ""}</p>` : ""}`;
+    </div>${fromLine(v, open)}`;
   }
-  return v ? `<p class="today-from">${v.title ? esc(v.title) : "A saved video"}${v.creator ? ` · <span class="creator">${esc(v.creator)}</span>` : ""}${open ? ` ${open}` : ""}</p>` : "";
+  return fromLine(v, open);
 }
 
 // The last few days before today: what each showed and whether it was written about.
@@ -86,7 +89,7 @@ export function todayPage(ix, mine, day, days, key) {
   const here = { type: "idea", id: i.id };
   // A "go deeper" day shows the latest of what the owner wrote before today.
   const before = day.reason === "deeper"
-    ? (mine?.about?.("idea", i.id)?.notes ?? []).filter((n) => dayOf(n.createdAt) < key).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
+    ? (mine?.about?.("idea", i.id)?.notes ?? []).filter((n) => { const d = dayOf(n.createdAt); return d && d < key; }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
     : null;
   const q = c.question;
   const write = mine ? `<button class="btn mine-btn" type="button" data-act="note" data-type="idea" data-id="${esc(i.id)}"${q?.promptId ? ` data-prompt="${esc(q.promptId)}"` : ""}>${answers.length ? "Write more" : "Write about it"}</button>` : "";

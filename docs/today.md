@@ -27,7 +27,7 @@ In order, the first that has something:
 4. **Go deeper** on any other day, when 2 and 3 are empty.
 5. **Anything**: never shown first, then the longest ago.
 
-An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatable` folder never come up here but stay in Explore. "Another" picks again leaving out the day's `shown`; once every idea has been shown it starts over, skipping only the current one. The same day, library and owner data always give the same pick.
+An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatable` folder never come up here but stay in Explore. "Another" picks again leaving out the day's `shown`; once every idea has been shown it goes round again, the one shown longest ago that day first, never the current one. The same day, library and owner data always give the same pick.
 
 ## The screen (`today-view.js`)
 

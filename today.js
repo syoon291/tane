@@ -136,8 +136,9 @@ function freshPick(ix, mine, fresh, turn) {
 }
 
 // The day's idea: { ideaId, reason } or null when the library has none.
-// exclude: ideas already shown today (for "Another"). When everything has
-// been shown, it starts again from the top, leaving out only `exclude`'s last.
+// exclude: ideas already shown today, in order (for "Another"). When
+// everything has been shown, it goes round again: the one shown longest ago
+// today comes back, never the one showing now.
 export function pickToday(ix, mine, days, key, { exclude = [] } = {}) {
   const c = candidates(ix, mine, days, key);
   const skip = new Set(exclude);
@@ -154,7 +155,8 @@ export function pickToday(ix, mine, days, key, { exclude = [] } = {}) {
     if (rest.length) [pick, reason] = [rest[0], "any"];
     else {
       const last = exclude.at(-1);
-      const again = c.any.find((i) => i.id !== last);
+      const byId = new Map(c.any.map((i) => [i.id, i]));
+      const again = exclude.map((id) => byId.get(id)).find((i) => i && i.id !== last);
       if (again) [pick, reason] = [again, "any"];
     }
   }

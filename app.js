@@ -191,7 +191,7 @@ function render() {
     view.innerHTML = welcome();
   } else if (route.tab === "today") {
     const t = todayDay();
-    view.innerHTML = todayPage(state.index, api, t.day, mine.api(state.index).days, t.key);
+    view.innerHTML = todayPage(state.index, api, t.day, api.days, t.key);
   } else {
     view.innerHTML = renderExplore(route, state.index, sourceLine(), api, state.map);
   }
@@ -285,7 +285,8 @@ function todayDay() {
 
 // Pick the next idea for the day (the first, or "Another") and save it.
 function nextDay(key, saved) {
-  const pick = pickToday(state.index, mineApi(), mine.api(state.index).days, key, { exclude: saved?.shown ?? [] });
+  const api = mineApi();
+  const pick = pickToday(state.index, api, api.days, key, { exclude: saved?.shown ?? [] });
   if (!pick) return null;
   const rec = dayRecord(saved, key, pick);
   mine.saveDay(rec);

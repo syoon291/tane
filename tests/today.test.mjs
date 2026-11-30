@@ -141,6 +141,15 @@ test("Another moves on without repeating the day's ideas, and wraps when everyth
   assert.equal(rec.shown.length, total);
   const again = pickToday(ix, mine, [], plainKey, { exclude: rec.shown });
   assert.ok(again && again.ideaId !== rec.ideaId);
+  // Going round again visits every idea, the longest-ago shown first (no two-idea loop).
+  const round = new Set();
+  for (let n = 0; n < total; n++) {
+    const p = pickToday(ix, mine, [], plainKey, { exclude: rec.shown });
+    assert.equal(p.ideaId, rec.shown[0], `round ${n}`);
+    round.add(p.ideaId);
+    rec = dayRecord(rec, plainKey, p);
+  }
+  assert.equal(round.size, total);
 });
 
 test("the pick is the same for the same day and data (pure)", () => {
