@@ -49,12 +49,17 @@ state.map = { view: readView(), show: "all", folder: "", collection: "", priorit
 const MODE_KEY = "tane.verseMode";
 const readMode = () => { try { return localStorage.getItem(MODE_KEY) === "blank" ? "blank" : "letters"; } catch { return "letters"; } };
 state.verses = { filter: null, query: "", session: null, mode: readMode() };
+// The Bible verses switch (Data sheet): off hides every verse feature (the
+// tab, the sections on pages, Today's review link). Nothing is deleted.
+// Remembered on this device; off until turned on.
+const VERSES_ON_KEY = "tane.versesOn";
+state.versesOn = (() => { try { return localStorage.getItem(VERSES_ON_KEY) === "1"; } catch { return false; } })();
 // Collapsed entries and the collapsed "Your notes" section (collapse.js),
 // remembered on this device; a Set, so a background re-render keeps them.
 const storage = () => localStorage;
 const folds = readFolds(storage);
 // The owner's content as the views get it: the store's api plus the folds.
-const mineApi = () => ({ ...mine.api(state.index), folds });
+const mineApi = () => ({ ...mine.api(state.index), folds, versesOn: state.versesOn });
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function useLibrary(data) {
@@ -137,6 +142,7 @@ const app = {
     render();
   },
   get mine() { return mine; },
+  setVersesOn: (on) => setVersesOn(on),
   index: () => state.index,
   toast,
 };
@@ -199,7 +205,7 @@ function render() {
   } else if (route.tab === "mine") {
     view.innerHTML = renderMine(route, state.index, api, { query: state.mineQuery, syncLine: syncLine(), filter: state.mineFilter });
   } else if (route.tab === "verses") {
-    view.innerHTML = renderVerses(route, state.index, api, versesOpts(route, api));
+    view.innerHTML = state.versesOn ? renderVerses(route, state.index, api, versesOpts(route, api)) : versesOffPage();
   } else if (!state.index) {
     view.innerHTML = welcome();
   } else if (route.tab === "today") {
@@ -209,6 +215,7 @@ function render() {
     view.innerHTML = renderExplore(route, state.index, sourceLine(), api, state.map);
   }
   for (const d of view.querySelectorAll("details[data-keep-open]")) if (opened.has(d.dataset.keepOpen)) d.open = true;
+  $('.tabs a[data-tab="verses"]').hidden = !state.versesOn;
   for (const t of document.querySelectorAll(".tabs a")) {
     if (t.dataset.tab === route.tab) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   }
@@ -379,6 +386,21 @@ async function mark(el) {
 }
 
 // ---------- verses ----------
+
+// A verses link while the switch is off: say so, and offer to turn it on.
+function versesOffPage() {
+  return `<h2 class="page-title" tabindex="-1" data-focus>Bible verses are off</h2>
+    <p class="sub">Verses are hidden. Your kept verses and memorizing are still here; turning verses on shows them again.</p>
+    <div class="btn-row"><button class="btn" type="button" data-act="verses-on">Turn on Bible verses</button><a class="btn ghost" href="#today">Back to Today</a></div>`;
+}
+
+function setVersesOn(on) {
+  state.versesOn = !!on;
+  try { localStorage.setItem(VERSES_ON_KEY, on ? "1" : "0"); } catch { /* this visit only */ }
+  if (!on) state.verses.session = null;
+  render();
+  announce(on ? "Bible verses on: the Verses tab and verse sections are back." : "Bible verses off: verses are hidden. Nothing is deleted.");
+}
 
 // What the Verses screens get: the filter (Shared when a verse ties two
 // things, else All), the search, and the review (a due review starts by itself).
@@ -563,6 +585,7 @@ view.addEventListener("click", (e) => {
   if (act === "uncollect") uncollect(el);
   if (act === "col-delete") deleteCollection(el.dataset.id);
   if (act === "col-map") collectionOnMap(el.dataset.id);
+  if (act === "verses-on") { setVersesOn(true); view.querySelector("[data-focus]")?.focus({ preventScroll: true }); }
   if (act === "verse-tie") verseTie(el);
   if (act === "verse-card") verseCard(el);
   if (act === "verse-add") openVerseSheet({ type: el.dataset.type, id: el.dataset.id, label: el.dataset.label, typeLabel: { area: "Area", theme: "Theme", idea: "Idea" }[el.dataset.type] });

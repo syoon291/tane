@@ -23,7 +23,7 @@ const lib = (verses, extra = {}) => buildIndex(parseLibrary({ ...JSON.parse(demo
 const mineOf = ({ myVerses = [], ties = [], cards = [] } = {}) => ({
   notes: [], ideas: [], note: () => null, idea: () => null,
   about: (t, id) => mineAbout(t, id, [], [], ix),
-  verseData: { myVerses, ties, cards }, cards,
+  verseData: { myVerses, ties, cards }, cards, versesOn: true,
   card: (k) => cards.find((c) => c.id === k) ?? null,
 });
 
@@ -293,4 +293,17 @@ test("the Mine export lists the verses the owner kept, with their own words only
   const md = toMarkdown(e);
   assert.match(md, /## My verses/);
   assert.match(md, /Kept for idea `idea-0a1b02`/);
+});
+
+test("with Bible verses off, no verse section shows on pages and Today has no review link", async () => {
+  const { todayPage } = await import("../today-view.js");
+  const off = { ...mineOf({ cards: [newCard("psalm 46:10", "Psalm 46:10")] }), versesOn: false };
+  assert.equal(versesSection(ix, off, "idea", "idea-0a1b02", "Rest"), "");
+  assert.doesNotMatch(renderExplore(parseHash("#explore/idea/idea-0a1b02"), ix, "", off), /verses-take/);
+  const on = { ...off, versesOn: true };
+  assert.match(renderExplore(parseHash("#explore/idea/idea-0a1b02"), ix, "", on), /verses-take/);
+  const day = { id: "2026-11-30", ideaId: "idea-0a1b02", reason: "fresh", shown: ["idea-0a1b02"] };
+  const withDays = (m) => ({ ...m, days: [], day: () => null, marks: [], visits: [], mark: () => null, visit: () => null });
+  assert.doesNotMatch(todayPage(ix, withDays(off), day, [], "2026-11-30"), /to review today/);
+  assert.match(todayPage(ix, withDays(on), day, [], "2026-11-30"), /to review today/);
 });

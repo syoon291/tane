@@ -11,6 +11,10 @@ status: current
 
 Wave 5: Bible verses (NIV) tied to the owner's themes and ideas, the places where one verse ties several of them together, and memorizing them. Suggestions come from furikaeri's export (read-only, in the library); every choice the owner makes is their own content (`--mine` buttons, owner stores, synced and backed up).
 
+## The switch
+
+A "Bible verses (NIV)" switch at the top of the Data sheet turns every verse feature on or off: the Verses tab, the Verses section on area, theme and idea pages, and Today's review link (and the Data sheet's notice). Off hides them only; nothing is deleted, the owner's choices and memorizing keep syncing, and the Mine export still lists the verses. A `#verses` link while off shows "Bible verses are off" with "Turn on Bible verses". The choice is remembered on the device (`localStorage` `tane.versesOn`, read in a try) and starts off. Views get it as `versesOn` on the owner's content (`app.js` `mineApi`).
+
 ## Where the verses come from
 
 - The library's `verses` and `verses_notice` ([library.md](library.md)): 0-3 suggestions per theme and idea, each with a one-line reason. The words are the model's (`text_source: "model"`), never checked against a Bible, so every reference links to Bible Gateway in the NIV (`gatewayUrl`), and the page says the words are unchecked. `verses_notice` (the NIV copyright notice) shows under every list of verses and in the Data sheet.

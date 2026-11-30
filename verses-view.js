@@ -72,7 +72,7 @@ function verseItem(ix, { verse: v, tie }, type, id, name, bucket) {
 // the library suggests a verse here or the owner tied one (and, with the
 // owner's content, always on themes and ideas, so a verse can be added).
 export function versesSection(ix, mine, type, id, name) {
-  if (!mine?.verseData) return "";
+  if (!mine?.verseData || !mine.versesOn) return "";
   const all = versesOf(ix, mine);
   const b = versesFor(all, type, id);
   const count = b.suggested.length + b.kept.length;
