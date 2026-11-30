@@ -16,6 +16,12 @@ for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
 }
+// The home screen widget's Scriptable script (scriptable/, copied onto the phone).
+const SCRIPTS = readdirSync("scriptable").filter((f) => f.endsWith(".js")).map((f) => `scriptable/${f}`);
+for (const f of SCRIPTS) {
+  try { execFileSync(process.execPath, ["--check", "--input-type=module"], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
+  catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
+}
 
 let manifest;
 try { manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8")); }
@@ -46,6 +52,9 @@ const directive = (name) => csp.split(";").map((d) => d.trim().split(/\s+/)).fin
 if (directive("script-src") !== "'self'") fail(`CSP script-src must be exactly 'self', found ${directive("script-src")}`);
 const CONNECT = "'self' https://api.github.com";
 if (directive("connect-src") !== CONNECT) fail(`CSP connect-src must be exactly ${CONNECT}, found ${directive("connect-src")}`);
+// The one frame allowed is Spotify's player (player.js), and nothing else.
+const FRAME = "https://open.spotify.com";
+if (directive("frame-src") !== FRAME) fail(`CSP frame-src must be exactly ${FRAME}, found ${directive("frame-src")}`);
 for (const [, tag] of html.matchAll(/<script\b([^>]*)>/g)) if (!/\bsrc="[^":]+"/.test(tag)) fail("index.html has an inline or remote script");
 for (const f of ["index.html", ...MODULES]) {
   const src = readFileSync(f, "utf8");
@@ -69,11 +78,14 @@ for (const v of demo.library.videos) {
   if (!/^@demo(\.[a-z]+)?$/.test(v.creator)) fail(`demo/library.json: video ${v.id} has a creator that is not a made-up @demo name`);
   if (!/^https:\/\/www\.tiktok\.com\/@demo\/video\/\d+$/.test(v.url)) fail(`demo/library.json: video ${v.id} links somewhere other than a made-up @demo URL`);
 }
+// Public repo: no Bible text. Demo verses carry made-up placeholder words only (NIV text lives only in tane-data).
+for (const v of demo.library.verses) if (!/placeholder/i.test(v.text)) fail(`demo/library.json: verse ${v.reference} has words that are not marked as a made-up placeholder`);
+if (demo.library.verses.length && !/placeholder/i.test(demo.library.versesNotice)) fail("demo/library.json: verses_notice must say the demo verses are placeholders");
 // No token-shaped strings in anything that ships.
-for (const f of [...MODULES, "sw.js", "index.html", "demo/library.json"]) if (/github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}/.test(readFileSync(f, "utf8"))) fail(`${f} contains something that looks like a GitHub token`);
+for (const f of [...MODULES, ...SCRIPTS, "sw.js", "index.html", "demo/library.json"]) if (/github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}/.test(readFileSync(f, "utf8"))) fail(`${f} contains something that looks like a GitHub token`);
 
 // Color tokens keep their contrast floors in light and dark (scripts/contrast.mjs).
 const low = contrastFailures(readFileSync("styles.css", "utf8"));
 if (low.length) fail(`contrast below the floor in styles.css:\n  ${low.join("\n  ")}`);
 
-console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight, demo library valid (${demo.library.ideas.length} ideas), contrast meets its floors`);
+console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight, demo library valid (${demo.library.ideas.length} ideas, ${demo.library.verses.length} placeholder verses), contrast meets its floors`);

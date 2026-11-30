@@ -2,18 +2,23 @@
 // dump, and parse/validate one before it replaces anything. Pure functions
 // (no DOM, no IndexedDB) so they run under `node --test` as well as in the browser.
 //
-// Only the owner's stores travel (FILE_STORES: notes, myIdeas, days and the
-// delete tombstones). The library is left out (it reloads from tane-data), and
+// Only the owner's stores travel (FILE_STORES: notes, myIdeas, days, marks,
+// visits, collections, verses, music and the delete tombstones). The library is left out (it reloads from tane-data), and
 // so is meta. The GitHub token lives in a separate device-only database
 // (db.js) that a backup never reads. The same file format is what notes sync
 // writes to tane-data app/latest.json.
 import { TOMBSTONES } from "./merge.js";
+import { validAmbiance, validSong } from "./music.js";
 
 export const APP_ID = "tane";
 // Bump with DB_VERSION in db.js whenever the owner's stores change shape.
-// 2: the "deleted" section (tombstones). Schema 1 files still import.
-export const SCHEMA = 2;
-export const OWNER_STORES = ["notes", "myIdeas", "days"];
+// 2: the "deleted" section (tombstones). 3: "marks" and "visits" (progress.js).
+// 4: "collections" and "collectionItems" (collections.js).
+// 5: "myVerses", "verseTies" and "verseCards" (verses.js, memorize.js).
+// 6: "ambiances" and "songs" (music.js).
+// Older files still import (they leave the stores they lack alone).
+export const SCHEMA = 6;
+export const OWNER_STORES = ["notes", "myIdeas", "days", "marks", "visits", "collections", "collectionItems", "myVerses", "verseTies", "verseCards", "ambiances", "songs"];
 export const FILE_STORES = [...OWNER_STORES, TOMBSTONES];
 
 // dump: { storeName: [records...] }; anything but the owner's stores is dropped.
@@ -45,6 +50,22 @@ export function parseBackup(text) {
     if (records.some((r) => !validKey(r.id))) return { ok: false, error: `The "${name}" section has a record without a valid "id".` };
     // Text and links must have the shape the views read, or one bad record could blank the Mine tab.
     if ((name === "notes" || name === "myIdeas") && records.some((r) => typeof r.text !== "string")) return { ok: false, error: `The "${name}" section has a record without text.` };
+    // Marks and visits name the item they are about; the counts and priorities must be numbers.
+    if ((name === "marks" || name === "visits") && records.some((r) => typeof r.kind !== "string" || typeof r.itemId !== "string")) return { ok: false, error: `The "${name}" section has a record without its item.` };
+    if (name === "marks" && records.some((r) => ("priority" in r && ![0, 1, 2, 3].includes(r.priority)) || ("covered" in r && typeof r.covered !== "boolean"))) return { ok: false, error: `The "${name}" section has a bad priority or covered mark.` };
+    if (name === "visits" && records.some((r) => "openCount" in r && !(Number.isInteger(r.openCount) && r.openCount >= 0))) return { ok: false, error: `The "${name}" section has a bad open count.` };
+    // A day names the idea it showed; the ideas shown that day are a list of ids.
+    if (name === "days" && records.some((r) => typeof r.ideaId !== "string" || ("shown" in r && (!Array.isArray(r.shown) || r.shown.some((x) => typeof x !== "string"))))) return { ok: false, error: `The "${name}" section has a day without its idea.` };
+    // A collection has a name; a membership names its collection and the item.
+    if (name === "collections" && records.some((r) => typeof r.name !== "string" || !r.name.trim())) return { ok: false, error: `The "${name}" section has a collection without a name.` };
+    if (name === "collectionItems" && records.some((r) => typeof r.collectionId !== "string" || typeof r.type !== "string" || typeof r.itemId !== "string")) return { ok: false, error: `The "${name}" section has a record without its collection or item.` };
+    // A verse has its reference; a tie names its verse, item and choice; a card its reference and due day.
+    if (name === "myVerses" && records.some((r) => typeof r.reference !== "string" || !r.reference.trim() || ("text" in r && typeof r.text !== "string"))) return { ok: false, error: `The "${name}" section has a verse without its reference.` };
+    if (name === "verseTies" && records.some((r) => typeof r.ref !== "string" || typeof r.type !== "string" || typeof r.itemId !== "string" || !["kept", "rejected", "added"].includes(r.choice))) return { ok: false, error: `The "${name}" section has a record without its verse, item or choice.` };
+    if (name === "verseCards" && records.some((r) => typeof r.reference !== "string" || typeof r.due !== "string" || !(Number.isInteger(r.step) && r.step >= 0))) return { ok: false, error: `The "${name}" section has a card without its reference or schedule.` };
+    // An ambiance names its item and a Spotify link; a song its item, its words and a whole play count.
+    if (name === "ambiances" && records.some((r) => !validAmbiance(r))) return { ok: false, error: `The "${name}" section has an ambiance without its item or Spotify link.` };
+    if (name === "songs" && records.some((r) => !validSong(r))) return { ok: false, error: `The "${name}" section has a song without its item, name or play count.` };
     if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }

@@ -1,8 +1,8 @@
 // The Data sheet (header button): the link to tane-data (paste the token,
 // when the library was last loaded, Reload, unlink), the demo library, and
-// the JSON backup of the owner's own data.
+// the JSON backup of the owner's own data, and the home screen widget.
 import { $, esc, when, closeBtn, announce, downloadFile } from "./ui.js";
-import { REPO, LIBRARY_PATH, APP_PATH, looksLikeToken } from "./sync.js";
+import { REPO, LIBRARY_PATH, APP_PATH, WIDGET_PATH, looksLikeToken } from "./sync.js";
 import { buildBackup, backupFileName, parseBackup, countRecords, OWNER_STORES, FILE_STORES } from "./backup.js";
 import { dump, replaceAll, setDevice } from "./db.js";
 import { plural } from "./library.js";
@@ -29,6 +29,8 @@ export function initDataSheet(appApi) {
     const el = e.target.closest("[data-act]");
     if (!el) return;
     if (el.dataset.act === "close") { dialog().close(); return; }
+    // The clipboard write must start inside the tap itself.
+    if (el.dataset.act === "copy-widget") { if (!busy.has("copy-widget")) { busy.add("copy-widget"); copyWidgetScript().finally(() => busy.delete("copy-widget")); } return; }
     once(el.dataset.act, () => onAct(el.dataset.act));
   });
   s.addEventListener("submit", (e) => {
@@ -96,6 +98,28 @@ function librarySection(st) {
   </section>`;
 }
 
+// The Bible verses switch, at the top: off hides every verse feature, nothing is deleted.
+function switchSection(st) {
+  const on = !!st.versesOn;
+  return `<section class="sheet-sec switch-sec">
+    <div class="switch-row">
+      <span class="switch-text"><span class="switch-label" id="verses-switch-label">Bible verses (NIV)</span><span class="hint" id="verses-switch-hint">${on ? "Verses show on themes and ideas, in the Verses tab and on Today." : "Hidden. Turn on to see verses on themes and ideas, the Verses tab and memorizing. Nothing is deleted while off."}</span></span>
+      <button class="switch" type="button" role="switch" id="verses-switch" data-act="verses-switch" aria-checked="${on}" aria-labelledby="verses-switch-label" aria-describedby="verses-switch-hint"><span class="switch-knob" aria-hidden="true"></span></button>
+    </div>
+  </section>`;
+}
+
+// The verses' copyright notice (from the library) and where their words come from.
+function versesSection(st) {
+  const ix = st.index;
+  if (!ix?.verses?.length) return "";
+  return `<section class="sheet-sec" aria-labelledby="verses-h">
+    <h3 id="verses-h">Verses</h3>
+    <p class="hint">${esc(plural(ix.verses.length, "verse"))} suggested for your themes and ideas. Their words were suggested along with them and are not checked against a Bible: tap NIV beside a verse to read it on Bible Gateway, and use your own words on a verse's page.</p>
+    ${ix.versesNotice ? `<p class="verse-notice">${esc(ix.versesNotice)}</p>` : ""}
+  </section>`;
+}
+
 // Notes sync: what the owner writes goes to tane-data app/latest.json.
 function notesSection(st) {
   if (st.demo || !st.linked) return "";
@@ -109,6 +133,46 @@ function notesSection(st) {
   </section>`;
 }
 
+// The home screen widget: a Scriptable script reading widget/today.json.
+function widgetSection(st) {
+  if (st.demo || !st.linked) return "";
+  const s = app.mine.status;
+  return `<section class="sheet-sec" aria-labelledby="widget-h">
+    <h3 id="widget-h">Home screen widget</h3>
+    <p class="hint">Today's quote on your home screen or Lock Screen, through the free Scriptable app. tane keeps the next few days in ${esc(REPO)} (file ${esc(WIDGET_PATH)}) each time it syncs, so the widget shows the same quote as Today, even before you open tane that day.</p>
+    <dl class="facts"><div><dt>Quotes sent</dt><dd>${s.widgetSentAt ? esc(when(s.widgetSentAt)) : "not yet (after the next sync)"}</dd></div></dl>
+    ${s.widgetError ? `<p class="msg bad">${esc(s.widgetError)}</p>` : ""}
+    <button class="btn" type="button" data-act="copy-widget">Copy the widget script</button>
+    <a class="script-link" href="scriptable/tane-quote.js" target="_blank" rel="noopener">Show the script</a>
+    <details class="widget-steps">
+      <summary>How to set it up</summary>
+      <ol class="steps">
+        <li>Install <b>Scriptable</b> from the App Store (free).</li>
+        <li>Make a token just for the widget, in <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub's fine-grained tokens</a>: name <b>tane widget</b>, resource owner <b>syoon291</b>, Only select repositories › <b>tane-data</b>, Repository permissions › <b>Contents: Read-only</b>. It can only read.</li>
+        <li>Tap <b>Copy the widget script</b>. In Scriptable tap +, paste, and name the script <b>tane quote</b>.</li>
+        <li>Run it once (the play button) and paste the token. It stays in Scriptable's Keychain on this phone.</li>
+        <li>Long-press the home screen › Edit › Add Widget › Scriptable, pick a size, then tap the widget and choose Script: <b>tane quote</b>. On the Lock Screen, use the rectangular size.</li>
+      </ol>
+      <p class="hint">Tapping the widget opens Today. If you do not open tane for a week, the widget keeps the last quote and says "open to refresh".</p>
+    </details>
+  </section>`;
+}
+
+// Copy the script, inside the tap: Safari needs the clipboard write to start
+// right away, so the file is handed over as a promise when it can be.
+function copyWidgetScript() {
+  const file = () => fetch("scriptable/tane-quote.js").then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
+  const done = () => say("Widget script copied. Paste it into a new script in Scriptable.", "good");
+  const failed = (err) => say(`The script could not be copied (${err?.message || err}). Tap "Show the script" and copy it from there.`, "bad");
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const blob = file().then((t) => new Blob([t], { type: "text/plain" }));
+      return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(done, failed);
+    }
+    return file().then((t) => navigator.clipboard.writeText(t)).then(done, failed);
+  } catch (err) { failed(err); return Promise.resolve(); }
+}
+
 async function renderSheet() {
   const st = app.state;
   let counts = {};
@@ -117,8 +181,11 @@ async function renderSheet() {
   sheet().innerHTML = `
     <div class="sheet-head"><h2 id="data-title">Data</h2>${closeBtn}</div>
     <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
+    ${switchSection(st)}
     ${librarySection(st)}
+    ${st.versesOn ? versesSection(st) : ""}
     ${notesSection(st)}
+    ${widgetSection(st)}
     <section class="sheet-sec" aria-labelledby="backup-h">
       <h3 id="backup-h">Backup</h3>
       <p class="hint">A JSON file of what you write in tane (${total ? esc(plural(total, "record")) : "nothing yet"}). The library is not in it (it reloads from tane-data), and neither is the token.${st.demo ? " Demo notes are never in it." : ""}</p>
@@ -157,6 +224,11 @@ async function onAct(act) {
     const file = buildBackup(await dump(FILE_STORES));
     downloadFile(backupFileName(), JSON.stringify(file, null, 2), "application/json");
     say("Backup saved.", "good");
+  } else if (act === "verses-switch") {
+    app.setVersesOn(!app.state.versesOn);
+    await renderSheet();
+    $("#verses-switch")?.focus();
+    say(app.state.versesOn ? "Bible verses on." : "Bible verses off. Nothing is deleted.", "good");
   } else if (act === "import") {
     $("#import-file").click();
   }

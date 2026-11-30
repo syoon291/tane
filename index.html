@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- No third-party code: scripts only from this site, network only to this site and the GitHub API (tane-data). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <!-- No third-party code: scripts only from this site, network only to this site and the GitHub API (tane-data). The one frame is Spotify's player, loaded only when the owner taps Play. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://api.github.com; frame-src https://open.spotify.com; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>tane</title>
   <meta name="description" content="Explore the ideas from your saved videos, from big areas down to single ideas, and how they connect, and write your own next to them.">
@@ -40,16 +40,29 @@
     <a href="./#explore">Leave demo</a>
   </div>
 
-  <!-- One view at a time; Today joins Explore and Mine in a later phase (router.js TABS). -->
+  <!-- One view at a time: Today, Explore, Verses or Mine (router.js TABS). -->
   <main id="view" tabindex="-1"></main>
   <div id="announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="toast" class="toast" aria-hidden="true" hidden></div>
+
+  <!-- The player dock (player.js): Spotify's player, above the tab bar,
+       outside #view so it keeps playing through navigation. Empty and hidden
+       until the owner taps Play. -->
+  <section id="player" class="player" aria-label="Player" hidden>
+    <div class="player-head">
+      <p class="player-label" id="player-label"></p>
+      <button id="player-close" class="icon-btn player-close" type="button" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="player-slot" class="player-slot"></div>
+  </section>
 
   <button id="note-btn" class="fab" type="button" aria-label="Write a note" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
   <nav class="tabs" aria-label="Tabs">
+    <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>Today</a>
     <a href="#explore" data-tab="explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Explore</a>
+    <a href="#verses" data-tab="verses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg>Verses</a>
     <a href="#mine" data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5h4L19.5 9a2.8 2.8 0 0 0-4-4L5 15.5z"/><path d="M13.5 7l3.5 3.5"/></svg>Mine</a>
   </nav>
 
@@ -58,6 +71,17 @@
   </dialog>
   <dialog id="note-dialog" class="note-dialog" aria-labelledby="note-title">
     <div class="sheet mine-sheet" id="note-sheet"></div>
+  </dialog>
+  <dialog id="collect-dialog" class="note-dialog" aria-labelledby="collect-title">
+    <div class="sheet mine-sheet" id="collect-sheet"></div>
+  </dialog>
+
+  <dialog id="verse-dialog" class="note-dialog" aria-labelledby="verse-title">
+    <div class="sheet mine-sheet" id="verse-sheet"></div>
+  </dialog>
+
+  <dialog id="music-dialog" class="note-dialog" aria-labelledby="music-title">
+    <div class="sheet mine-sheet" id="music-sheet"></div>
   </dialog>
 
   <input id="import-file" type="file" accept="application/json,.json" hidden>

@@ -6,7 +6,11 @@
 import { esc, day } from "./ui.js";
 import { resolveLink, searchMine, sortNewest, KIND_LABEL, youLabel, mineHref, replyLink, isReply, isTakeType } from "./notes.js";
 import { plural } from "./library.js";
-import { NOTES_FOLD, firstLine } from "./collapse.js";
+import { NOTES_FOLD, COLLECTIONS_FOLD, firstLine } from "./collapse.js";
+import { queueSection } from "./progress-view.js";
+import { collectBtn, collectLine, collectionHref } from "./collections-view.js";
+import { TYPE_WORD, NOT_COLLECTED, NAME_MAX, coverage, groupMembers } from "./collections.js";
+import { mineMusicSection } from "./music-view.js";
 
 // mine: { notes, ideas, idea(id), note(id), about(type, id), folds? } (app.js
 // mineApi). folds (optional): the Set of collapsed keys (collapse.js).
@@ -52,7 +56,8 @@ function hereLine(rec, here) {
   return l && l.kind !== "about" ? `<p class="here-kind">${esc(KIND_LABEL[l.kind])} this</p>` : "";
 }
 
-export function noteCard(n, ix, mine, here = null) {
+// opts.remove: a collection id; the card then offers "Remove from this collection".
+export function noteCard(n, ix, mine, here = null, opts = {}) {
   const idea = n.ideaId ? mine.idea(n.ideaId) : null;
   const folded = isFolded(mine, n.id);
   const label = `${youLabel(n.createdAt, day)}${n.editedAt && day(n.editedAt) !== day(n.createdAt) ? ` · edited ${day(n.editedAt)}` : ""}`;
@@ -64,7 +69,10 @@ export function noteCard(n, ix, mine, here = null) {
     ${linkList(n, ix, mine, here)}
     ${!here && (!n.links || !n.links.length) ? `<p class="hint">A free-standing thought, not linked to anything.</p>` : ""}
     ${idea ? `<p class="made-into">Made into <a href="${esc(mineHref(idea.id))}">your idea</a></p>` : ""}
-    <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> this note</span></button>`)}
+    <div class="card-acts">
+      ${opts.remove ? removeBtn(opts.remove, "note", n.id, "this note") : collectBtn(mine, "note", n.id, firstLine(n.text), "this note")}
+      <button class="link-btn mine-edit" type="button" data-act="edit-note" data-id="${esc(n.id)}">Edit<span class="visually-hidden"> this note</span></button>
+    </div>`)}
   </li>`;
 }
 
@@ -124,6 +132,9 @@ export function minePage(ix, mine, { query = "", syncLine = "", filter = "all" }
   return `
     ${heading("Mine")}
     <p class="sub">Your own notes and ideas, newest first, kept apart from what the videos say.${total ? ` ${esc(plural(mine.ideas.length, "idea"))} · ${esc(plural(mine.notes.length, "note"))}.` : ""}</p>
+    ${queueSection(ix, mine)}
+    ${collectionsSection(ix, mine)}
+    ${mineMusicSection(ix, mine)}
     ${total ? `<div class="search"><label for="mine-q" class="visually-hidden">Search what you wrote</label><input id="mine-q" type="search" placeholder="Search what you wrote" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filters}
     ${total ? `<div class="fold-all"><button class="link-btn" type="button" data-act="fold-all" data-id="collapse">Collapse all</button><button class="link-btn" type="button" data-act="fold-all" data-id="expand">Expand all</button></div>` : ""}
@@ -153,6 +164,7 @@ export function myIdeaPage(id, ix, mine) {
       <p class="you"><span class="mine-badge">Your idea</span> ${esc(youLabel(m.createdAt, day))}</p>
       ${heading(m.text, "mine-title")}
       ${crumbs(short)}
+      ${collectLine(mine, "myIdea", m.id, m.text)}
       ${linkList(m, ix, mine) ? `<h3>Grew from</h3>${linkList(m, ix, mine)}` : `<p class="hint">Not linked to anything yet.</p>`}
       ${from ? `<h3>From your note</h3><ul class="mine-list">${noteCard(from, ix, mine)}</ul>` : m.fromNote ? `<p class="hint">It came from a note you since deleted.</p>` : ""}
       ${about.notes.length || about.ideas.length ? `<h3>Building on it</h3><ul class="mine-list">${[...about.ideas.map((x) => ideaCard(x, ix, mine, { type: "myIdea", id: m.id })), ...about.notes.map((n) => noteCard(n, ix, mine, { type: "myIdea", id: m.id }))].join("")}</ul>` : ""}
@@ -163,7 +175,87 @@ export function myIdeaPage(id, ix, mine) {
     </div>`;
 }
 
+// ---------- collections (wave 4; collections.js) ----------
+
+const plainCount = (n) => plural(n, "item");
+const removeBtn = (colId, type, id, what) => `<button class="queue-check remove" type="button" id="rm-${esc(type)}-${esc(id)}" data-act="uncollect" data-col="${esc(colId)}" data-type="${esc(type)}" data-id="${esc(id)}">Remove<span class="visually-hidden"> ${esc(what)} from this collection</span></button>`;
+
+// Mine: the owner's collections (each opens its page), how much of the
+// library sits in one, and New collection. Folds like My queue.
+export function collectionsSection(ix, mine) {
+  if (!mine?.collections) return "";
+  const cols = mine.collections;
+  const shut = !!mine.folds?.has(COLLECTIONS_FOLD);
+  const rows = cols.map((c) => `<li><a class="row" href="${esc(collectionHref(c.id))}">
+      <span class="row-title">${esc(c.name)}</span>
+      <span class="row-meta">${esc(plainCount(mine.membersOf(c.id).length))}</span>
+    </a></li>`).join("");
+  const cov = coverage(cols, mine.members, ix);
+  const left = cov.total - cov.collected;
+  const where = cols.length && cov.total ? `<p class="hint col-coverage">${esc(`${cov.collected} of ${plural(cov.total, "idea")} from the videos ${cov.collected === 1 ? "is" : "are"} in a collection.`)}${left ? ` <button class="link-btn" type="button" data-act="col-map" data-id="${NOT_COLLECTED}">Show the other ${left} on the map</button>` : ""}</p>` : "";
+  return `<section class="queue-section collections-section${shut ? " folded" : ""}" aria-labelledby="cols-h">
+      <h3 id="cols-h"><button class="fold-title" type="button" data-act="fold" data-id="${COLLECTIONS_FOLD}" aria-expanded="${!shut}" aria-controls="cols-body"><span>Collections${cols.length ? ` <span class="count">(${cols.length})</span>` : ""}</span><span class="fold-chev" aria-hidden="true"></span></button></h3>
+      <div class="fold-body" id="cols-body"${shut ? " hidden" : ""}>
+        ${rows ? `<ul class="rows">${rows}</ul>` : `<p class="hint queue-empty">Your own folders. Tap “+ Add to collection” on an idea (or “+ Collect” on a video, a quote or a note), or start one here.</p>`}
+        ${where}
+        <button class="btn ghost new-col" type="button" data-act="col-new">New collection</button>
+      </div>
+    </section>`;
+}
+
+const GROUP_TITLE = { idea: "Ideas", video: "Videos", quote: "Quotes", myIdea: "Your ideas", note: "Notes" };
+
+function memberRow(colId, { member, item }) {
+  const what = item.missing ? "this item" : item.title;
+  const head = `<span class="row-title${member.type === "idea" || member.type === "quote" ? " claim" : ""}${item.missing ? " missing" : ""}">${esc(member.type === "quote" && !item.missing ? `“${item.title}”` : item.title)}</span>
+      <span class="row-meta">${esc([TYPE_WORD[member.type], item.sub].filter(Boolean).join(" · "))}</span>`;
+  const body = item.href ? `<a class="row" href="${esc(item.href)}">${head}</a>` : `<span class="row">${head}</span>`;
+  return `<li class="queue-row${item.missing ? " missing" : ""}">${body}${removeBtn(colId, member.type, member.itemId, what)}</li>`;
+}
+
+// One collection: what is in it, grouped (ideas, videos, quotes, your ideas,
+// notes), each with Remove; Show on the map; Rename or delete.
+export function collectionPage(id, ix, mine) {
+  const c = mine?.collection?.(id);
+  const crumbs = (label) => `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#mine">Mine</a></li><li><span aria-current="page">${esc(label)}</span></li></ol></nav>`;
+  if (!c) {
+    return `${heading("Not found")}${crumbs("Not found")}<p class="sub">That collection is not on this device. It may have been deleted.</p><p><a class="btn ghost" href="#mine">Back to Mine</a></p>`;
+  }
+  const list = mine.membersOf(c.id);
+  const groups = groupMembers(list, ix, mine);
+  const body = groups.map((g) => {
+    const hid = `col-${g.type}-h`;
+    if (g.type === "note") {
+      const cards = g.items.map(({ member, item }) => (item.missing ? `<li class="mine-card note"><p class="hint">A note you since deleted.</p>${removeBtn(c.id, "note", member.itemId, "it")}</li>` : noteCard(item.record, ix, mine, null, { remove: c.id }))).join("");
+      return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul class="mine-list" aria-labelledby="${hid}">${cards}</ul>`;
+    }
+    return `<h3 id="${hid}">${GROUP_TITLE[g.type]} <span class="count">${g.items.length}</span></h3><ul class="rows queue" aria-labelledby="${hid}">${g.items.map((x) => memberRow(c.id, x)).join("")}</ul>`;
+  }).join("");
+  const onMap = ix && list.some((m) => ["idea", "video", "quote", "myIdea"].includes(m.type));
+  return `
+    <div class="mine-page collection-page">
+      <p class="eyebrow mine-eyebrow">Collection</p>
+      ${heading(c.name, "mine-title")}
+      ${crumbs(c.name)}
+      <p class="sub">${esc(plainCount(list.length))}</p>
+      ${body || `<p class="card empty">Nothing in it yet. Open an idea and tap “+ Add to collection”, or “+ Collect” on a video, a quote or a note.</p>`}
+      ${onMap ? `<div class="btn-row"><button class="btn mine-btn" type="button" data-act="col-map" data-id="${esc(c.id)}">Show on the map</button></div>` : ""}
+      <details class="col-manage">
+        <summary>Rename or delete</summary>
+        <form id="col-rename" class="col-form" data-id="${esc(c.id)}">
+          <label for="col-rename-name">Name</label>
+          <input id="col-rename-name" type="text" maxlength="${NAME_MAX}" autocomplete="off" value="${esc(c.name)}">
+          <button class="btn mine-btn" type="submit">Rename</button>
+        </form>
+        <p id="col-rename-msg" class="msg" role="status" aria-live="polite"></p>
+        <p><button class="link-btn danger" type="button" data-act="col-delete" data-id="${esc(c.id)}">Delete this collection</button></p>
+        <p class="hint">Deleting it keeps everything that was in it.</p>
+      </details>
+    </div>`;
+}
+
 export function renderMine(route, ix, mine, opts) {
   if (route.level === "idea") return myIdeaPage(route.id, ix, mine);
+  if (route.level === "collection") return collectionPage(route.id, ix, mine);
   return minePage(ix, mine, opts);
 }

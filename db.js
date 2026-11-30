@@ -5,12 +5,12 @@
 import { TOMBSTONES, tombstoneId, withTombstones } from "./merge.js";
 
 export const DB_NAME = "tane";
-export const DB_VERSION = 2;
+export const DB_VERSION = 6;
 
-export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", [TOMBSTONES]: "id" };
+export const KEY_PATHS = { meta: "key", library: "id", notes: "id", myIdeas: "id", days: "id", marks: "id", visits: "id", collections: "id", collectionItems: "id", myVerses: "id", verseTies: "id", verseCards: "id", ambiances: "id", songs: "id", [TOMBSTONES]: "id" };
 
 // UPGRADES[n] moves a database from version n to n+1.
-const UPGRADES = [
+export const UPGRADES = [
   (db) => {
     // Key-value app facts: { key, value }. Never in a backup.
     db.createObjectStore("meta", { keyPath: KEY_PATHS.meta });
@@ -23,13 +23,43 @@ const UPGRADES = [
     db.createObjectStore("notes", { keyPath: KEY_PATHS.notes }).createIndex("createdAt", "createdAt");
     // myIdeas: a note promoted to an idea of the owner's own, { id, text, fromNote, createdAt, editedAt, links }.
     db.createObjectStore("myIdeas", { keyPath: KEY_PATHS.myIdeas });
-    // days: { id: "YYYY-MM-DD", ideaId, answered }.
+    // days: { id: "YYYY-MM-DD", ideaId, reason, shown, editedAt } (today.js has the shape).
     db.createObjectStore("days", { keyPath: KEY_PATHS.days });
   },
   (db) => {
     // v2 (phase 2, notes sync): tombstones, so a delete travels through sync:
     // { id: "<store>:<key as JSON>", store, key, at (ISO time deleted) }.
     db.createObjectStore(TOMBSTONES, { keyPath: KEY_PATHS[TOMBSTONES] });
+  },
+  (db) => {
+    // v3 (wave 2, progress; progress.js has the record shapes): marks, set by
+    // hand (covered, priority 1-3), and visits, kept by the app (first and
+    // last open, open count). Both are owner stores: backed up and synced.
+    db.createObjectStore("marks", { keyPath: KEY_PATHS.marks });
+    db.createObjectStore("visits", { keyPath: KEY_PATHS.visits });
+  },
+  (db) => {
+    // v4 (wave 4, collections; collections.js has the record shapes): the
+    // owner's collections and, one record per item in one, their memberships.
+    // Both are owner stores: backed up and synced.
+    db.createObjectStore("collections", { keyPath: KEY_PATHS.collections });
+    db.createObjectStore("collectionItems", { keyPath: KEY_PATHS.collectionItems });
+  },
+  (db) => {
+    // v5 (wave 5, verses; verses.js and memorize.js have the record shapes):
+    // verses the owner added (or their own words for one), their choices on
+    // each verse per item (kept, set aside, added), and memorization cards.
+    // All owner stores: backed up and synced.
+    db.createObjectStore("myVerses", { keyPath: KEY_PATHS.myVerses });
+    db.createObjectStore("verseTies", { keyPath: KEY_PATHS.verseTies });
+    db.createObjectStore("verseCards", { keyPath: KEY_PATHS.verseCards });
+  },
+  (db) => {
+    // v6 (wave 6, music; music.js has the record shapes): the owner's
+    // ambiance per area, theme or idea, and their own songs for each (with
+    // how often they played them). Both owner stores: backed up and synced.
+    db.createObjectStore("ambiances", { keyPath: KEY_PATHS.ambiances });
+    db.createObjectStore("songs", { keyPath: KEY_PATHS.songs });
   },
 ];
 

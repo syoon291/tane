@@ -357,6 +357,7 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   color: var(--muted); font: 500 11px/1.2 var(--sans); letter-spacing: .01em; text-decoration: none;
 }
+.tabs a[hidden] { display: none; }
 .tabs a svg { width: 26px; height: 26px; }
 .tabs a[aria-current="page"] { color: var(--accent); }
 .tabs a[aria-current="page"] svg { stroke-width: 2.2; }
@@ -425,6 +426,10 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 /* ---------- welcome ---------- */
 .welcome h3 { margin: 0; }
 .steps { margin: 0; padding-left: 22px; }
+/* The home screen widget section (Data sheet). */
+.script-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 4px; color: var(--accent); font-weight: 600; }
+.widget-steps { margin-top: 8px; }
+.widget-steps summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
 .steps li + li { margin-top: 6px; }
 code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 6px; }
 
@@ -509,6 +514,66 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .key-ghost { width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 50%; background: var(--surface-2); }
 .map-empty { text-align: center; }
 
+/* ---------- progress (progress-view.js): the owner's marks, Continue, My queue ---------- */
+/* Covered and priority are the owner's own: --mine, always with a word.
+   "Visited" is kept by the app: muted. */
+.row-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 1px; }
+.prio-badge, .covered-badge, .visited-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; font: 600 12px/1.6 var(--sans); letter-spacing: .02em; }
+.prio-badge { background: var(--mine); color: var(--mine-ink); }
+.covered-badge { background: var(--mine-soft); color: var(--mine); }
+.visited-badge { border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.marks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; }
+.mark-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--mine); background: var(--surface); color: var(--mine); font: 600 15px/1.2 var(--sans); }
+.mark-btn[aria-pressed="true"] { background: var(--mine); color: var(--mine-ink); }
+.mark-btn:active { opacity: .7; }
+.prio-pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 210px; }
+.prio-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.prio-seg { flex: 1; }
+.prio-seg .seg-btn { min-height: 44px; padding: 4px 8px; }
+.prio-seg .seg-btn[aria-pressed="true"]:not([data-value="0"]) { background: var(--mine); color: var(--mine-ink); }
+/* Continue: one card at the top of Areas, then Recent and Most visited, collapsed. */
+.resume-card { position: relative; display: grid; gap: 1px; margin: 0 0 6px; padding: 10px 36px 10px 14px; border-radius: var(--radius); background: var(--surface); border-left: 4px solid var(--mine); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.resume-card::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--chevron); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.resume-card:active { background: var(--pressed); }
+.resume-label { font: 600 12px/1.4 var(--sans); color: var(--mine); text-transform: uppercase; letter-spacing: .04em; }
+.resume-title { font: 600 17px/1.3 var(--sans); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.resume-title.claim { font-family: var(--serif); }
+.resume-ctx { font-size: 13px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jump { margin: 0 0 6px; }
+.jump h3, .queue-section h3 { margin: 0; padding: 0; }
+.jump .fold-title, .queue-section .fold-title { padding: 0 16px; color: var(--muted); }
+.jump .fold-chev { border-color: var(--muted); }
+.jump-h, .queue-h { margin: 8px 0 4px; padding: 0 16px; font: 600 13px/1.35 var(--sans); color: var(--muted); }
+.rows.compact .row { padding-top: 8px; padding-bottom: 8px; }
+.rows.compact .row-title { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* My queue (Mine): each row opens the item; the round button covers it. */
+.queue-section { margin: 4px 0 8px; }
+.queue-section .fold-title, .queue-section .fold-title .count { color: var(--mine); }
+.queue-h { color: var(--mine); }
+.queue-row { display: flex; align-items: center; }
+.queue-row .row { flex: 1; min-width: 0; padding-right: 12px; }
+.queue-row .row::after { display: none; }
+.queue-check { flex: none; width: 44px; height: 44px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--mine); background: var(--surface); color: var(--mine); font: 700 18px/1 var(--sans); }
+.queue-check[aria-pressed="true"] { background: var(--mine); color: var(--mine-ink); }
+.queue-check:not([aria-pressed="true"]) span[aria-hidden] { opacity: .35; }
+.queue-check.remove { width: auto; padding: 0 12px; border-radius: 22px; font-size: 14px; }
+.queue-row.done .row-title { text-decoration: line-through; color: var(--muted); }
+.queue-row.missing .row-title { color: var(--muted); font-style: italic; }
+/* Map marks: a ring for a visited idea, a "P1" tag, a check for covered. */
+.map-bar { display: flex; align-items: center; gap: 8px; }
+.map-bar .seg { flex: 1; }
+.map-bar .prio-first { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.node .visited-ring { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.node .prio-tag rect { fill: var(--mine); stroke: var(--surface); stroke-width: 1.5; }
+.node .prio-tag text { fill: var(--mine-ink); font: 700 10.5px/1 var(--sans); }
+.node .covered-tag circle { fill: var(--mine); stroke: var(--surface); stroke-width: 1.5; }
+.node .covered-tag path { fill: none; stroke: var(--mine-ink); stroke-width: 1.9; }
+.node.prio .bubble, .node.prio .dot { stroke-width: 3; }
+.node.dim { opacity: .3; }
+.key-prio { width: auto; height: auto; border: 0; padding: 0 5px; border-radius: 8px; background: var(--mine); color: var(--mine-ink); font: 700 10.5px/1.5 var(--sans); }
+.key-covered { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--mine); color: var(--mine-ink); font: 700 10px/15px var(--sans); text-align: center; }
+.key-visited { width: 12px; height: 12px; border: 1.4px solid var(--muted); border-radius: 50%; }
+
 @media (prefers-reduced-motion: reduce) {
   .map-svg { transition: none; }
   .map.map-in .map-svg { animation: none; }
@@ -516,3 +581,202 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
   .claude-take summary::after, .fold-chev { transition: none; }
   .top, .nav-title { transition: none; }
 }
+
+/* ---------- Today (today-view.js) ---------- */
+/* The day's idea is source content (the regular card); the reason chip says
+   why it came up in words. The question and its answers sit below it. */
+.today-card { margin-top: 12px; }
+.today-reason { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+.today-chip { display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; font: 600 12px/1.7 var(--sans); letter-spacing: .02em; background: var(--surface-2); color: var(--ink); }
+.reason-prio .today-chip { background: var(--mine); color: var(--mine-ink); }
+.reason-deeper .today-chip { background: var(--mine-soft); color: var(--mine); box-shadow: inset 0 0 0 1px var(--mine); }
+.reason-fresh .today-chip { background: var(--accent); color: var(--accent-ink); }
+.today-claim { margin: 6px 0 4px; font: 600 22px/1.3 var(--serif); }
+.today-claim a { color: var(--ink); text-decoration: none; }
+.today-claim .row-marks { display: block; margin-top: 6px; font-family: var(--sans); }
+.today-quote { margin: 12px 0 6px; }
+.today-quote figcaption, .today-from { margin: 6px 0 0 17px; font-size: 14px; color: var(--muted); }
+.today-from { margin-left: 0; }
+.today-open { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
+.today-take { margin: 12px 0 6px; padding: 10px 14px; border-radius: var(--radius); background: var(--claude-soft); border: 1px solid var(--claude); border-left-width: 4px; }
+.today-take .claude-label { display: flex; margin: 0 0 4px; }
+.today-take .take { margin: 0; }
+.today-ask { margin-top: 24px; }
+.today-question { margin: 6px 0 0; font: 19px/1.45 var(--serif); }
+.today-done { margin: 14px 0 6px; color: var(--mine); font-weight: 600; }
+.today-wrote { color: var(--mine); font-weight: 600; }
+.today-before { margin-top: 20px; }
+.today-before .mine-list { margin-top: 8px; }
+
+/* ---------- collections (wave 4: collections-view.js, collect-sheet.js, Mine) ----------
+   The owner's own folders: --mine, like every mark the owner makes. */
+.item-btns { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.link-btn.collect-on { display: inline-flex; align-items: center; flex: none; margin: 0; padding: 8px 10px; color: var(--mine); font-size: 15px; white-space: nowrap; }
+.card-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.card-acts .link-btn.mine-edit { margin: 0; }
+.card-acts .queue-check.remove { margin-right: 0; }
+.collect-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 14px; }
+.collect-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.col-chips { display: contents; list-style: none; }
+.col-chips li { display: inline-flex; }
+.col-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: var(--mine-soft); color: var(--mine); font: 600 15px/1.2 var(--sans); text-decoration: none; }
+.col-chip:active { opacity: .7; }
+.collections-section .new-col { margin-top: 8px; width: 100%; border-color: var(--mine); color: var(--mine); }
+.col-coverage { margin: 8px 16px 0; font-size: 14px; }
+.col-coverage .link-btn { display: inline; min-height: 0; margin: 0; padding: 12px 2px; color: var(--mine); font-size: 14px; }
+.mine-eyebrow { color: var(--mine); }
+.collection-page h3 { margin-top: 22px; }
+.col-manage { margin-top: 28px; padding: 4px 14px; border-radius: var(--radius); background: var(--surface); }
+.col-manage summary { min-height: 44px; display: flex; align-items: center; color: var(--mine); font-weight: 600; cursor: pointer; }
+.col-form { display: grid; gap: 8px; margin: 8px 0; }
+.col-form label, .col-picks legend { font-weight: 600; font-size: 15px; }
+.col-form input { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--mine); background: var(--bg); color: var(--ink); font: 17px/1.3 var(--sans); }
+.collect-for { display: grid; gap: 2px; margin: 4px 0 8px; font: 400 16px/1.4 var(--serif); }
+.collect-for .eyebrow { margin: 0; font-family: var(--sans); }
+.col-picks { margin: 8px 0 4px; padding: 0; border: 0; }
+.col-picks ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.col-picks li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.col-picks input { width: 22px; height: 22px; flex: none; accent-color: var(--mine); }
+.col-picks label { flex: 1; display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; }
+#collect-sheet > .btn.ghost { width: 100%; margin-top: 8px; }
+
+/* ---------- verses (wave 5) ---------- */
+/* Suggested verses are source-like (the surface, the app's green edge, serif
+   words); what the owner chose or added uses --mine (the buttons, "You
+   added" cards). Words are never color alone: Kept ✓, Set aside, Shared. */
+.verse-mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; vertical-align: -3px; margin-right: 6px; }
+.verses-take { margin: 16px 0 8px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); }
+.verses-take summary { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; border-radius: 10px; font-weight: 600; }
+.verses-take summary::-webkit-details-marker { display: none; }
+.verses-take summary::after { content: ""; flex: none; margin-left: auto; width: 10px; height: 10px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.verses-take[open] summary::after { transform: rotate(-135deg); }
+.verses-title { flex: 1; }
+.verses-kept { color: var(--mine); font-size: 13px; font-weight: 600; }
+.verses-body { padding: 0 14px 14px; }
+.verses-body h4 { margin: 14px 0 6px; font: 650 13px/1.4 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.verses-body > .hint { margin: 0 0 8px; font-size: 14px; }
+.verse-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.verse-card { padding: 10px 12px 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.verse-card.mine-verse { background: var(--mine-soft); border: 1px solid var(--mine); border-left-width: 4px; }
+.verse-ref { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-weight: 650; }
+.verse-ref > a:first-child { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; font-size: 17px; }
+.niv-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.verse-text { margin: 4px 0 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); font: italic 17px/1.55 var(--serif); white-space: pre-line; }
+.verse-text.big { margin: 8px 0 4px; font-size: 20px; line-height: 1.6; }
+.verse-text:focus { outline: none; }
+.verse-src { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.verse-src.mine-src { color: var(--mine); font-weight: 600; }
+.verse-also { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.verse-also a { display: inline-block; padding: 10px 0; }
+.also-label { font-weight: 600; margin-right: 4px; }
+.verse-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.verse-btn { padding: 6px 12px; font-size: 14px; }
+.verse-btn:disabled { opacity: .5; }
+.verse-aside { margin-top: 12px; }
+.verse-aside summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 600; cursor: pointer; }
+.verse-aside .verse-card { opacity: .85; }
+.btn.verse-add { margin-top: 14px; color: var(--mine); }
+.verse-notice { margin: 12px 0 0; font-size: 12px; line-height: 1.45; }
+.shared-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); font: 600 12px/1.6 var(--sans); text-transform: uppercase; letter-spacing: .05em; vertical-align: middle; }
+.verse-title { font-family: var(--serif); }
+.niv-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; padding-inline: 18px; text-decoration: none; }
+.verse-memo { margin-top: 12px; }
+.memo-state { margin: -6px 0 8px; }
+.memo-card { margin: 12px 0 8px; }
+.memo-card h3 { margin: 0 0 6px; }
+.memo-count { margin: 0; }
+.verse-snip { font-family: var(--serif); font-style: italic; }
+.tie-row { display: flex; flex-direction: column; padding-bottom: 8px; }
+.tie-row .row::after { display: none; }
+.tie-row .verse-acts { margin: 0 16px; }
+.tie-row.mine-tie, .tie-row.mine-tie .row { background: var(--mine-soft); }
+.tie-rows .row-title.missing { color: var(--muted); font-style: italic; }
+.verse-words-edit textarea { width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--mine); background: var(--bg); color: var(--ink); font: 17px/1.45 var(--serif); }
+#verse-form textarea { width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--mine); background: var(--bg); color: var(--ink); font: 17px/1.45 var(--serif); }
+.verse-read { margin: -4px 0 4px; min-height: 1.2em; font-size: 14px; }
+/* The review: one card at a time, big type, two big answers. */
+.mode-seg { margin: 4px 0 12px; }
+.mode-seg .seg-btn { min-height: 44px; }
+.review-pos { margin: 0 0 6px; }
+.review-card { padding: 20px 18px; }
+.verse-ref-big { margin: 0 0 10px; font: 650 24px/1.25 var(--serif); }
+.verse-ref-big:focus, .review-done h3:focus { outline: none; }
+.verse-letters { margin: 0; font: 600 22px/1.7 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em; word-spacing: .2em; overflow-wrap: anywhere; }
+.grade-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.grade-row .btn + .btn { margin-top: 0; }
+.review-done { margin-top: 8px; }
+.verses-due { margin: 16px 0 0; }
+.verses-due .row { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+/* The Bible verses switch (Data sheet): an iOS switch, its state also in words in the hint. */
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch-text { display: grid; gap: 2px; min-width: 0; }
+.switch-label { font-weight: 600; }
+.switch-text .hint { font-size: 14px; }
+.switch { position: relative; flex: none; width: 51px; height: 31px; margin: 6px 0; padding: 0; border: 0; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background .2s; }
+.switch[aria-checked="true"] { background: var(--accent); box-shadow: none; }
+.switch-knob { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 4px rgba(0, 0, 0, .25); transition: transform .2s; }
+.switch[aria-checked="true"] .switch-knob { transform: translateX(20px); }
+.switch::after { content: ""; position: absolute; inset: -7px -2px; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
+
+/* ---------- music (wave 6) ---------- */
+/* The Music section: a <details> like Verses. The ambiance and the owner's
+   songs are theirs (--mine); the sounds from the videos are source (plain). */
+.music-mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--mine); stroke-width: 1.8; stroke-linejoin: round; vertical-align: -3px; margin-right: 6px; }
+.music-take { margin: 16px 0 8px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--mine); border-radius: var(--radius); }
+.music-take summary { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; border-radius: 10px; font-weight: 600; }
+.music-take summary::-webkit-details-marker { display: none; }
+.music-take summary::after { content: ""; flex: none; margin-left: 8px; width: 10px; height: 10px; border: solid var(--mine); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.music-take[open] summary::after { transform: rotate(-135deg); }
+.music-title { flex: 1; }
+.music-meta { color: var(--mine); font-size: 13px; font-weight: 600; }
+.music-body { padding: 0 14px 14px; }
+.music-body h4 { margin: 14px 0 6px; font: 650 13px/1.4 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.music-body h4 .row-meta, .music-body h4 .count { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.music-body .hint { margin: 0 0 8px; font-size: 14px; }
+.music-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.amb-card { padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.amb-card.mine-amb { background: var(--mine-soft); border: 1px solid var(--mine); border-left-width: 4px; }
+.amb-card.amb-inherited { border-left: 4px solid var(--mine); border-style: dashed; }
+.amb-name { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.amb-from { margin: 0; font-size: 15px; }
+.amb-from a { display: inline-block; padding: 10px 0; color: var(--mine); font-weight: 600; text-underline-offset: 3px; }
+.music-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--accent); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.mark-btn.music-link { color: var(--mine); }
+.btn.mine-ghost { color: var(--mine); }
+.btn.music-set { margin-top: 8px; }
+.sound-list { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--accent); display: grid; gap: 0; }
+.sound-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 2px 0; }
+.sound-name { flex: 1 1 60%; font: 17px/1.4 var(--serif); overflow-wrap: anywhere; }
+.sound-link { margin-left: auto; }
+.songs-part { margin-top: 4px; }
+.song-list { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 10px; counter-reset: song; }
+.song-card { position: relative; padding: 8px 12px 8px 40px; border-radius: 10px; background: var(--mine-soft); border: 1px solid var(--mine); counter-increment: song; }
+.song-card::before { content: counter(song); position: absolute; left: 12px; top: 9px; color: var(--mine); font-weight: 700; }
+.song-name { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.song-note { margin: 2px 0 0; font: italic 16px/1.45 var(--serif); overflow-wrap: anywhere; }
+.today-amb { margin-top: 8px; color: var(--mine); }
+.music-mine .row-title { overflow-wrap: anywhere; }
+
+/* The player dock: above the tab bar, outside #view; the page and the "+"
+   button move up while it shows, so nothing hides behind it. */
+:root { --dock-h: 138px; }
+.player {
+  position: fixed; z-index: 6; left: 0; right: 0;
+  bottom: calc(51px + env(safe-area-inset-bottom));
+  padding: 0 max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bar) 92%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: .5px solid var(--line);
+}
+.player[hidden] { display: none; }
+.player-head, .player-slot { max-width: 600px; margin: 0 auto; }
+.player-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.player-label { flex: 1; margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-close { flex: none; background: transparent; color: var(--muted); }
+.player-frame { display: block; width: 100%; height: 80px; border: 0; border-radius: 12px; }
+body.has-player main { padding-bottom: calc(150px + var(--dock-h) + env(safe-area-inset-bottom)); }
+body.has-player .fab { bottom: calc(66px + var(--dock-h) + env(safe-area-inset-bottom)); }
+body.has-player .toast { bottom: calc(134px + var(--dock-h) + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { .music-take summary::after { transition: none; } }

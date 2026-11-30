@@ -4,8 +4,9 @@ import { parseHash, hrefFor } from "../router.js";
 
 const home = { tab: "explore", level: "areas", id: null };
 
-test("empty and unknown hashes open the areas", () => {
-  for (const h of ["", "#", "#explore", "#/explore", "#today", "#nonsense/idea/1"]) assert.deepEqual(parseHash(h), home, h);
+test("an empty hash opens Today; unknown hashes open the areas", () => {
+  for (const h of ["", "#", "#/", "#today"]) assert.deepEqual(parseHash(h), { tab: "today", level: "home", id: null }, h);
+  for (const h of ["#explore", "#/explore", "#nonsense/idea/1"]) assert.deepEqual(parseHash(h), home, h);
 });
 
 test("levels parse with their id", () => {

@@ -12,6 +12,14 @@ import { hrefFor } from "./router.js";
 import { plural } from "./library.js";
 import { yourNotes } from "./mine-view.js";
 import { mapBar, mapSection } from "./map-view.js";
+import { marksBar, rowMarks, priorityOf, continueSection } from "./progress-view.js";
+import { prioritySort } from "./progress.js";
+import { collectBtn, collectLine } from "./collections-view.js";
+import { versesSection } from "./verses-view.js";
+import { musicSection } from "./music-view.js";
+
+// The rows of a level, priority first when the owner asked for it.
+const ordered = (list, mine, kind, on) => (on ? prioritySort(list, (x) => priorityOf(mine, kind, x.id)) : list);
 
 // mine (optional): the owner's content (app.js mineApi). Without it the pages
 // show no "Your notes" section (and no note buttons).
@@ -63,12 +71,12 @@ const AREAS = { label: "Areas", href: hrefFor() };
 
 // map (optional): { bar, map } from renderExplore: the Map | List toggle, and
 // the map that takes the place of the list.
-export function areasPage(ix, sourceLine = "", { bar = "", map = null } = {}) {
+export function areasPage(ix, sourceLine = "", { bar = "", map = null, mine = null, prioFirst = false } = {}) {
   const t = ix.totals;
-  const items = ix.areas.map((a) => {
+  const items = ordered(ix.areas, mine, "area", prioFirst).map((a) => {
     const s = ix.areaStats(a.id);
     return `<li><a class="row" href="${hrefFor("area", a.id)}">
-      <span class="row-title">${esc(a.name)}</span>
+      <span class="row-title">${esc(a.name)}</span>${rowMarks(mine, "area", a.id)}
       ${a.summary ? `<span class="row-sum">${esc(a.summary)}</span>` : ""}
       <span class="row-meta">${plural(s.themes, "theme")} · ${plural(s.ideas, "idea")}</span>
     </a></li>`;
@@ -77,6 +85,7 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null } = {}) {
     ${heading("Areas")}
     ${crumbs([{ label: "Areas" }])}
     <p class="sub">${plural(t.areas, "area")} · ${plural(t.themes, "theme")} · ${plural(t.ideas, "idea")} from ${plural(t.videos, "video")}</p>
+    ${continueSection(ix, mine)}
     ${bar}
     ${map ?? (items ? `<ul class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
     ${ix.discussions.length ? `<h3 id="discs-h">Discussions</h3><ul class="rows" aria-labelledby="discs-h"><li><a class="row claude-row" href="${hrefFor("discussions")}">
@@ -87,13 +96,13 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null } = {}) {
     ${sourceLine ? `<p class="hint source-line">${sourceLine}</p>` : ""}`;
 }
 
-export function areaPage(ix, areaId, mine, { bar = "", map = null } = {}) {
+export function areaPage(ix, areaId, mine, { bar = "", map = null, prioFirst = false } = {}) {
   const a = ix.area(areaId);
   if (!a) return notFound("That area is not in the library.");
-  const items = ix.themesOf(a.id).map((t) => {
+  const items = ordered(ix.themesOf(a.id), mine, "theme", prioFirst).map((t) => {
     const s = ix.themeStats(t.id);
     return `<li><a class="row" href="${hrefFor("theme", t.id)}">
-      <span class="row-title">${esc(t.name)}</span>
+      <span class="row-title">${esc(t.name)}</span>${rowMarks(mine, "theme", t.id)}
       ${t.summary ? `<span class="row-sum">${esc(t.summary)}</span>` : ""}
       <span class="row-meta">${plural(s.ideas, "idea")} · from ${plural(s.videos, "video")}</span>
     </a></li>`;
@@ -103,19 +112,22 @@ export function areaPage(ix, areaId, mine, { bar = "", map = null } = {}) {
     ${heading(a.name)}
     ${crumbs([AREAS, { label: a.name }])}
     ${a.summary ? `<p class="sub">${esc(a.summary)}</p>` : ""}
+    ${marksBar("area", a.id, mine, a.name)}
     ${bar}
     ${map ?? `<h3 id="themes-h">Themes</h3>
     ${items ? `<ul class="rows" aria-labelledby="themes-h">${items}</ul>` : `<p class="card empty">No themes in this area yet.</p>`}`}
     ${claudeTake(ix, a.id, mine, a.name)}
+    ${versesSection(ix, mine, "area", a.id, a.name)}
+    ${musicSection(ix, mine, "area", a.id, a.name)}
     ${yourNotes("area", a.id, ix, mine)}`;
 }
 
-export function themePage(ix, themeId, mine, { bar = "", map = null } = {}) {
+export function themePage(ix, themeId, mine, { bar = "", map = null, prioFirst = false } = {}) {
   const t = ix.theme(themeId);
   if (!t) return notFound("That theme is not in the library.");
   const a = ix.area(t.areaId);
-  const items = ix.ideasOf(t.id).map((i) => `<li><a class="row" href="${hrefFor("idea", i.id)}">
-      <span class="row-title claim">${esc(i.claim)}</span>
+  const items = ordered(ix.ideasOf(t.id), mine, "idea", prioFirst).map((i) => `<li><a class="row" href="${hrefFor("idea", i.id)}">
+      <span class="row-title claim">${esc(i.claim)}</span>${rowMarks(mine, "idea", i.id)}
       <span class="row-meta">from ${plural(ix.ideaCount(i.id), "video")}</span>
     </a></li>`).join("");
   return `
@@ -123,19 +135,23 @@ export function themePage(ix, themeId, mine, { bar = "", map = null } = {}) {
     ${heading(t.name)}
     ${crumbs([AREAS, { label: a.name, href: hrefFor("area", a.id) }, { label: t.name }])}
     ${t.summary ? `<p class="sub">${esc(t.summary)}</p>` : ""}
+    ${marksBar("theme", t.id, mine, t.name)}
     ${bar}
     ${map ?? `<h3 id="ideas-h">Ideas</h3>
     ${items ? `<ul class="rows" aria-labelledby="ideas-h">${items}</ul>` : `<p class="card empty">No ideas in this theme yet.</p>`}`}
     ${claudeTake(ix, t.id, mine, t.name)}
+    ${versesSection(ix, mine, "theme", t.id, t.name)}
+    ${musicSection(ix, mine, "theme", t.id, t.name)}
     ${yourNotes("theme", t.id, ix, mine)}`;
 }
 
 function videoCard(v, mine) {
   const keys = v.keyIdeas.length ? `<h5>Key points</h5><ul class="keys">${v.keyIdeas.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "";
-  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id ? noteBtn(mine, "quote", q.id, "this quote") : ""}</div>`).join("");
+  const name = v.title || (v.creator ? `A video by ${v.creator}` : "A saved video");
+  const quotes = v.quotes.map((q) => `<div class="quote-row"><blockquote class="quote">${esc(q.text)}</blockquote>${q.id && mine ? `<span class="item-btns">${noteBtn(mine, "quote", q.id, "this quote")}${collectBtn(mine, "quote", q.id, q.text, "this quote")}</span>` : ""}</div>`).join("");
   const link = v.url ? `<a class="btn ghost open-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open in TikTok<span class="visually-hidden"> (opens a new tab)</span></a>` : "";
   return `<li class="card video">
-    <div class="video-head"><h4>${esc(v.title || (v.creator ? `A video by ${v.creator}` : "A saved video"))}</h4>${noteBtn(mine, "video", v.id, "this video")}</div>
+    <div class="video-head"><h4>${esc(name)}</h4>${mine ? `<span class="item-btns">${noteBtn(mine, "video", v.id, "this video")}${collectBtn(mine, "video", v.id, name, "this video")}</span>` : ""}</div>
     ${v.creator ? `<p class="creator">${esc(v.creator)}</p>` : ""}
     ${v.summary ? `<p>${esc(v.summary)}</p>` : ""}
     ${keys}
@@ -192,7 +208,11 @@ export function ideaPage(ix, ideaId, mine) {
     ${retired ? `<p class="hint">This idea is no longer in the library's lists. It stays here so anything that points to it still opens.</p>` : ""}
     ${i.detail ? `<p class="detail">${esc(i.detail)}</p>` : ""}
     <p class="row-meta">from ${plural(videos.length, "video")}</p>
+    ${marksBar("idea", i.id, mine, shorten(i.claim))}
+    ${collectLine(mine, "idea", i.id, i.claim)}
     ${claudeTake(ix, i.id, mine, shorten(i.claim))}
+    ${versesSection(ix, mine, "idea", i.id, shorten(i.claim))}
+    ${musicSection(ix, mine, "idea", i.id, shorten(i.claim))}
 
     <div class="source">
       ${videos.length ? `<section class="block" aria-labelledby="videos-h">
@@ -275,12 +295,13 @@ export function renderExplore(route, ix, sourceLine, mine, mapState = null) {
   const opts = (level, id, name) => {
     if (!mapState) return {};
     const view = mapState.view === "list" ? "list" : "map";
-    return { bar: mapBar(view), map: view === "map" ? mapSection(level, id, ix, mine, mapState, name) : null };
+    const prioFirst = !!mapState.priorityFirst;
+    return { bar: mapBar(view, mine?.mark ? prioFirst : null), map: view === "map" ? mapSection(level, id, ix, mine, mapState, name) : null, prioFirst };
   };
   if (route.level === "area") { const a = ix.area(route.id); return areaPage(ix, route.id, mine, a ? opts("area", a.id, a.name) : {}); }
   if (route.level === "theme") { const t = ix.theme(route.id); return themePage(ix, route.id, mine, t ? opts("theme", t.id, t.name) : {}); }
   if (route.level === "idea") return ideaPage(ix, route.id, mine);
   if (route.level === "discussions") return discussionsPage(ix);
   if (route.level === "discussion") return discussionPage(ix, route.id, mine);
-  return areasPage(ix, sourceLine, opts("areas", null, "areas"));
+  return areasPage(ix, sourceLine, { ...opts("areas", null, "areas"), mine });
 }
