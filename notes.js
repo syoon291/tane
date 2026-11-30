@@ -10,7 +10,7 @@
 // A reply to Claude's take is a note with a link to the take (type
 // "perspective" or "discussion", always kind "reply"); kind "reply" goes with
 // nothing else.
-//   context { screen: "explore" | "mine", type?, id? }: where the note was written.
+//   context { screen: "today" | "explore" | "mine", type?, id? }: where the note was written.
 // ideaId on a note: the own idea it was made into. fromNote on an own idea:
 // the note it came from (kept when that note is deleted).
 import { hrefFor } from "./router.js";
@@ -54,7 +54,11 @@ export const setKind = (links, link, kind) => links.map((l) => (same(l, link) &&
 
 // What the "+" button links a new note to: whatever is on screen.
 // route: router.js parseHash output. Returns { context, links }.
-export function contextFor(route, ix) {
+// On Today, `today` is the day's idea id: a note there is about it.
+export function contextFor(route, ix, today = null) {
+  if (route.tab === "today") {
+    return today && ix?.idea(today) ? { context: { screen: "today", type: "idea", id: today }, links: [{ to: today, type: "idea", kind: "about" }] } : { context: { screen: "today" }, links: [] };
+  }
   if (route.tab === "mine") {
     return route.level === "idea" && route.id ? { context: { screen: "mine", type: "myIdea", id: route.id }, links: [{ to: route.id, type: "myIdea", kind: "builds on" }] } : { context: { screen: "mine" }, links: [] };
   }

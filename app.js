@@ -1,6 +1,7 @@
 // App shell: boots the store, picks the library to show (the demo with
 // ?demo=1, else the copy cached from tane-data), routes by URL hash and
-// renders #view: Explore (source content) or Mine (the owner's own). The Data
+// renders #view: Today (the day's idea), Explore (source content) or Mine
+// (the owner's own). The Data
 // sheet lives in data-view.js, the note sheet in note-sheet.js, the owner's
 // store and its sync in mine-store.js.
 import { $, esc, when, announce, downloadFile } from "./ui.js";
@@ -18,6 +19,8 @@ import { buildExport, toMarkdown, exportFileName } from "./export.js";
 import { parentOf, barLabel } from "./nav.js";
 import { readFolds, writeFolds, setFolds } from "./collapse.js";
 import { routeItem, resolveItem, markId, saveScroll, scrollOf } from "./progress.js";
+import { todayPage } from "./today-view.js";
+import { dayKey, pickToday, dayRecord, dayValid } from "./today.js";
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -186,6 +189,9 @@ function render() {
     view.innerHTML = renderMine(route, state.index, api, { query: state.mineQuery, syncLine: syncLine(), filter: state.mineFilter });
   } else if (!state.index) {
     view.innerHTML = welcome();
+  } else if (route.tab === "today") {
+    const t = todayDay();
+    view.innerHTML = todayPage(state.index, api, t.day, mine.api(state.index).days, t.key);
   } else {
     view.innerHTML = renderExplore(route, state.index, sourceLine(), api, state.map);
   }
@@ -266,16 +272,46 @@ function titleFor() {
   return h && h !== "Areas" ? `${h.length > 50 ? `${h.slice(0, 49)}…` : h} · tane` : "tane";
 }
 
+// ---------- Today ----------
+
+// The day's record: today's saved pick, or a new one, saved at once (quietly,
+// like a visit) so it stays the same all day. key: today's local day.
+function todayDay() {
+  const key = dayKey();
+  const saved = mine.api(state.index).day(key);
+  if (dayValid(saved, state.index)) return { key, day: saved };
+  return { key, day: nextDay(key, saved) };
+}
+
+// Pick the next idea for the day (the first, or "Another") and save it.
+function nextDay(key, saved) {
+  const pick = pickToday(state.index, mineApi(), mine.api(state.index).days, key, { exclude: saved?.shown ?? [] });
+  if (!pick) return null;
+  const rec = dayRecord(saved, key, pick);
+  mine.saveDay(rec);
+  return rec;
+}
+
+function another() {
+  const key = dayKey();
+  const rec = nextDay(key, mine.api(state.index).day(key));
+  render();
+  if (rec) announce(`Another idea: ${barLabel(state.index.idea(rec.ideaId)?.claim ?? "", 80)}`);
+}
+
+// The idea Today shows, for a note written there.
+const todayIdea = (route) => (route.tab === "today" ? mine.api(state.index).day(dayKey())?.ideaId ?? null : null);
+
 // The "+" button: a note linked to whatever is on screen.
 function quickNote() {
   const route = parseHash(location.hash);
-  openNewNote(contextFor(route, state.index));
+  openNewNote(contextFor(route, state.index, todayIdea(route)));
 }
 
 // A note button on a page (an idea's video, quote or question; Write a note).
 function noteOn(el) {
   const route = parseHash(location.hash);
-  const { context } = contextFor(route, state.index);
+  const { context } = contextFor(route, state.index, todayIdea(route));
   if (isTakeType(el.dataset.type)) { openNewNote({ links: replyLinks(state.index, el.dataset.type, el.dataset.id), context }); return; }
   openNewNote({ links: [{ type: el.dataset.type, to: el.dataset.id, kind: el.dataset.type === "myIdea" ? "builds on" : "about" }], context, promptId: el.dataset.prompt });
 }
@@ -359,6 +395,7 @@ view.addEventListener("click", (e) => {
   if (act === "link") openDataSheet(true);
   if (act === "reload") { el.disabled = true; app.reload(); }
   if (act === "note" || act === "reply") noteOn(el);
+  if (act === "today-another") another();
   if (act === "fold") fold([el.dataset.id], el.getAttribute("aria-expanded") === "true");
   // A section that starts collapsed: its key in the folds means opened.
   if (act === "unfold") fold([el.dataset.id], el.getAttribute("aria-expanded") !== "true");
