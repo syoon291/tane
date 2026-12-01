@@ -1,11 +1,15 @@
 // The Data sheet (header button): the link to tane-data (paste the token,
 // when the library was last loaded, Reload, unlink), the demo library, and
-// the JSON backup of the owner's own data, and the home screen widget.
+// the JSON backup of the owner's own data, the home screen widget, and the
+// Account section (account-view.js, shown only once accounts are set up).
 import { $, esc, when, closeBtn, announce, downloadFile } from "./ui.js";
 import { REPO, LIBRARY_PATH, APP_PATH, WIDGET_PATH, looksLikeToken } from "./sync.js";
 import { buildBackup, backupFileName, parseBackup, countRecords, OWNER_STORES, FILE_STORES } from "./backup.js";
-import { dump, replaceAll, setDevice } from "./db.js";
+import { dump, applyChanges, setDevice, KEY_PATHS } from "./db.js";
+import { mergeStores, diffStores } from "./merge.js";
+import { RESOLVERS } from "./progress.js";
 import { plural } from "./library.js";
+import { accountsOn, accountSection, handleAccountAct, handleAccountSubmit, setAccountHooks, clearAccountNote } from "./account-view.js";
 
 const dialog = () => $("#data-dialog");
 const sheet = () => $("#data-sheet");
@@ -30,12 +34,32 @@ export function initDataSheet(appApi) {
     if (!el) return;
     if (el.dataset.act === "close") { dialog().close(); return; }
     // The clipboard write must start inside the tap itself.
+    // The Account section runs its own one-at-a-time guard and redraws itself.
+    if (handleAccountAct(el.dataset.act)) return;
     if (el.dataset.act === "copy-widget") { if (!busy.has("copy-widget")) { busy.add("copy-widget"); copyWidgetScript().finally(() => busy.delete("copy-widget")); } return; }
     once(el.dataset.act, () => onAct(el.dataset.act));
   });
   s.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (handleAccountSubmit(e.target)) return;
     once("link", () => onLink(e.target));
+  });
+  setAccountHooks({
+    demo: () => app.state.demo,
+    // Redraw the sheet (when open) and the page; focus stays on the tapped
+    // button, or goes to the Account heading when that button is gone.
+    rerender: async () => {
+      app.render();
+      if (!dialog().open) return;
+      const a = document.activeElement;
+      const inSheet = !!a && sheet().contains(a);
+      const act = inSheet ? a.dataset.act : null;
+      await renderSheet();
+      if (inSheet) ((act && sheet().querySelector(`[data-act="${act}"]:not(:disabled)`)) || $("#account-h"))?.focus();
+    },
+    // The account sync changed records here: reload them, and send them on to tane-data.
+    restored: async () => { await app.mine.refresh(); app.mine.scheduleSync(); },
+    erased: () => app.erased(),
   });
   dialog().addEventListener("click", (e) => { if (e.target === dialog()) dialog().close(); });
   $("#import-file").addEventListener("change", onImportFile);
@@ -48,10 +72,14 @@ function once(key, run) {
   Promise.resolve().then(run).catch((err) => say(err?.message || String(err), "bad")).finally(() => busy.delete(key));
 }
 
-export async function openDataSheet(focusToken = false) {
+// section "account": open at the Account section (the email link's landing,
+// the Mine sync line's "Open Account"); keepNote keeps its message.
+export async function openDataSheet(focusToken = false, { section = "", keepNote = false } = {}) {
+  if (!keepNote) clearAccountNote();
   await renderSheet();
   if (!dialog().open) dialog().showModal();
   if (focusToken) $("#token-input")?.focus();
+  if (section === "account") { const h = $("#account-h"); h?.scrollIntoView({ block: "start" }); h?.focus(); }
 }
 
 // After the sheet is rebuilt, focus goes back to the button that was tapped,
@@ -191,11 +219,12 @@ async function renderSheet() {
     ${switchSection(st)}
     ${librarySection(st)}
     ${st.versesOn ? versesSection(st) : ""}
+    ${st.demo ? "" : await accountSection()}
     ${notesSection(st)}
     ${widgetSection(st)}
     <section class="sheet-sec" aria-labelledby="backup-h">
       <h3 id="backup-h">Backup</h3>
-      <p class="hint">A JSON file of what you write in tane (${total ? esc(plural(total, "record")) : "nothing yet"}). The library is not in it (it reloads from tane-data), and neither is the token.${st.demo ? " Demo notes are never in it." : ""}</p>
+      <p class="hint">${accountsOn() && !st.demo ? "This is also the export of what your account holds. " : ""}A JSON file of what you write in tane (${total ? esc(plural(total, "record")) : "nothing yet"}). The library is not in it (it reloads from tane-data), and neither is the token.${st.demo ? " Demo notes are never in it." : ""}</p>
       <button class="btn ghost" type="button" data-act="export">Export backup</button>
       ${st.demo ? "" : `<button class="btn ghost" type="button" data-act="import">Import backup</button>`}
     </section>`;
@@ -256,12 +285,13 @@ async function onImportFile(e) {
   if (!r.ok) { say(r.error, "bad"); return; }
   const c = countRecords(r.backup.stores);
   const summary = OWNER_STORES.filter((k) => k in r.backup.stores).map((k) => `${k}: ${c[k]}`).join(", ");
-  // Linked: the next sync merges with tane-data, so notes only it has come back and its newer edits and deletes win.
-  const merges = app.mine?.status?.linked ? " The next sync merges it with tane-data: notes only tane-data has come back, and its newer edits and deletes win." : "";
-  if (!confirm(`Replace what you wrote on this device with this backup (${summary})? The library and the token are not touched.${merges}`)) return;
+  if (!confirm(`Merge this backup (${summary}) into what you wrote on this device? Nothing is replaced: for the same note the newer edit wins, and deletes stay deleted. The library and the token are not touched.`)) return;
   const stores = Object.fromEntries(FILE_STORES.filter((k) => k in r.backup.stores).map((k) => [k, r.backup.stores[k]]));
-  try { await replaceAll(stores); }
-  catch (err) { say(`Import failed, nothing changed: ${err?.message || err}`, "bad"); return; }
+  try {
+    const local = await dump(FILE_STORES);
+    const merged = mergeStores(local, stores, KEY_PATHS, RESOLVERS);
+    await applyChanges(diffStores(local, merged, KEY_PATHS));
+  } catch (err) { say(`Import failed, nothing changed: ${err?.message || err}`, "bad"); return; }
   // Restored notes have not reached tane-data: keep them pending until a sync does.
   try { await setDevice("notesPending", true); } catch {}
   await app.mine.refresh();

@@ -4,7 +4,8 @@
 // (verses tied to themes and ideas, and memorizing them) or Mine (the
 // owner's own). The Data
 // sheet lives in data-view.js, the note sheet in note-sheet.js, the owner's
-// store and its sync in mine-store.js.
+// store and its sync in mine-store.js, the account (sign-in and its sync,
+// once accounts are set up) in account-view.js.
 import { $, esc, when, announce, downloadFile, keepOpenerFocus } from "./ui.js";
 import { get, put, getDevice, setDevice, delDevice } from "./db.js";
 import { parseLibrary, buildIndex, plural } from "./library.js";
@@ -30,6 +31,12 @@ import { initVerseSheet, openVerseSheet } from "./verse-sheet.js";
 import { startSession, answer, isRetry, MODES } from "./memorize.js";
 import { initMusicSheet, openMusicSheet } from "./music-sheet.js";
 import { initPlayer, play } from "./player.js";
+import { accountAutoSync, acceptSignInLink, isSignInHash, accountError, accountLinked, loadAccountStatus } from "./account-view.js";
+
+// The email sign-in link lands here with the tokens in the URL hash: take
+// them out of the address bar (and history) before anything else runs.
+const signInHash = isSignInHash(location.hash) ? location.hash : "";
+if (signInHash) history.replaceState(null, "", `${location.pathname}${location.search}`);
 
 const view = $("#view");
 const TOKEN = "githubToken";
@@ -145,6 +152,17 @@ const app = {
     render();
   },
   get mine() { return mine; },
+  render: () => render(),
+  // The Account section erased this phone (owner stores, library, tane-data link).
+  async erased() {
+    generation++;
+    state.linked = false;
+    state.record = null;
+    state.index = null;
+    state.lastError = "";
+    await mine.refresh();
+    render();
+  },
   setVersesOn: (on) => setVersesOn(on),
   index: () => state.index,
   toast,
@@ -184,9 +202,15 @@ function sourceLine() {
 
 // The notes sync, in a line for the Mine tab (HTML).
 function syncLine() {
-  const st = mine.status;
   if (state.demo) return "Demo: what you write here is kept in memory only and is gone when you leave the demo.";
-  if (!st.linked) return "Saved on this phone only. Link tane-data in the Data sheet to sync your notes.";
+  const notes = notesLine();
+  const failed = accountError();
+  return failed ? `<span class="bad">Account sync failed: ${esc(failed)}</span> <button class="link-btn" type="button" data-act="account-open">Open Account</button> ${notes}` : notes;
+}
+
+function notesLine() {
+  const st = mine.status;
+  if (!st.linked) return accountLinked() ? "Saved on this phone and synced with your account once a day." : "Saved on this phone only. Link tane-data in the Data sheet to sync your notes.";
   if (st.syncing) return "Syncing with tane-data…";
   if (st.error) return `<span class="bad">Not synced: ${esc(st.error)}</span> <button class="link-btn" type="button" data-act="sync">Sync now</button>`;
   return st.syncedAt ? `Synced with tane-data ${esc(when(st.syncedAt))}.${st.pending ? " New changes go out shortly." : ""}` : "Not synced yet.";
@@ -600,6 +624,7 @@ view.addEventListener("click", (e) => {
   if (!el) return;
   const act = el.dataset.act;
   if (act === "link") openDataSheet(true);
+  if (act === "account-open") openDataSheet(false, { section: "account" });
   if (act === "reload") { el.disabled = true; app.reload(); }
   if (act === "note" || act === "reply") noteOn(el);
   if (act === "today-another") another();
@@ -712,6 +737,7 @@ async function boot() {
     state.linked = !!(await getDevice(TOKEN));
     state.record = (await get("library", "current")) ?? null;
     await mine.load();
+    await loadAccountStatus();
   } catch (err) {
     // No IndexedDB (a private window on some browsers): the demo still works.
     if (!state.demo) state.failed = `tane could not open its storage on this device: ${err?.message || err}`;
@@ -731,6 +757,11 @@ async function boot() {
   trackOpen(parseHash(location.hash));
   if (!state.demo && state.linked && reloadDue(state.record?.loadedAt) && navigator.onLine !== false) app.reload();
   if (!state.failed) mine.autoSync();
+  // The account: the email link's sign-in, else the once-a-day sync. Never in the demo.
+  if (!state.failed && !state.demo) {
+    if (signInHash) acceptSignInLink(signInHash).then((shown) => { if (shown) openDataSheet(false, { section: "account", keepNote: true }); }, (e) => console.warn("tane: sign-in link failed", e));
+    else accountAutoSync();
+  }
 }
 
 boot();

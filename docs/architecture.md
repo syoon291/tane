@@ -11,7 +11,7 @@ status: current
 
 ## Overview
 
-tane (種, "seed") is an installable, offline-capable web app (PWA) for a phone, for exploring the ideas extracted from the owner's saved videos: areas > themes > ideas > the videos behind them, with links between ideas, journaling prompts, threads and core beliefs. There is no server, no account and no build step: the repo is the website, served by GitHub Pages. The library is written by furikaeri's `export` on the owner's computer into the private repo `syoon291/tane-data` (`library/latest.json`); the app reads it with a device-only token and caches it in IndexedDB.
+tane (種, "seed") is an installable, offline-capable web app (PWA) for a phone, for exploring the ideas extracted from the owner's saved videos: areas > themes > ideas > the videos behind them, with links between ideas, journaling prompts, threads and core beliefs. There is no server of its own and no build step: the repo is the website, served by GitHub Pages. Optional accounts on the owner's backend (off until `account-config.js` is filled) can keep a second copy of what a person writes ([accounts.md](accounts.md)). The library is written by furikaeri's `export` on the owner's computer into the private repo `syoon291/tane-data` (`library/latest.json`); the app reads it with a device-only token and caches it in IndexedDB.
 
 Two kinds of content are always kept apart: **source** content (the library, read-only) and **mine** (what the owner writes: notes, own ideas, days; phase 2). They live in different stores, travel differently (the library never enters a backup; the owner's stores never come from the library) and look different (the `--mine` accent and the separate "Your notes" section).
 
@@ -33,6 +33,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 | Explore | `explore-view.js`, `map-view.js`, `map-model.js` | The drill-down screens (areas, area, theme, idea) as HTML strings; the zoomable map (SVG, its filters and force layout), with the list as a toggle. See [frontend.md](frontend.md#explore) |
 | Library | `library.js`, `demo/library.json` | Library schema check, normalization and the index (pure, unit-tested); the made-up demo library. See [library.md](library.md) |
 | Link to tane-data | `sync.js`, `merge.js`, `data-view.js` | GitHub Contents API (pure, mocked in tests): library reads, the notes' merging sync; the Data sheet (token, Reload, Unlink, notes sync, backup). See [sync.md](sync.md) |
+| Accounts | `account.js`, `account-view.js`, `account-config.js` | Sign-in by emailed code and the account sync of the owner's stores to the backend (pure calls, mocked in tests); the Account section of the Data sheet. Off while the config is empty. See [accounts.md](accounts.md) |
 | Store and backup | `db.js`, `backup.js` | IndexedDB `tane` (meta, library, notes, myIdeas, days, marks, visits, collections, collectionItems, myVerses, verseTies, verseCards, ambiances, songs, deleted) and the device-only `tane-device` (token); backup build/parse. See [data-flow.md](data-flow.md) |
 | Offline | `sw.js` | Service worker: precache the shell, network first. See [deployment.md](deployment.md) |
 | Look | `styles.css`, `icons/` | Design tokens (light and dark), components, the seed icon. See [design-system.md](design-system.md) |
@@ -53,4 +54,5 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 - [progress.md](progress.md) - marks, priorities, visits, Continue, the queue, Priority first
 - [data-flow.md](data-flow.md) - stores, what travels where, backup
 - [sync.md](sync.md) - linking to tane-data, errors, CSP
+- [accounts.md](accounts.md) - accounts: sign-in by email code, the account sync, erase and delete
 - [design-system.md](design-system.md) - tokens, type, components, icon

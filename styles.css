@@ -789,3 +789,10 @@ body.has-player .toast { bottom: calc(134px + var(--dock-h) + env(safe-area-inse
 @media (prefers-reduced-motion: reduce) { .music-take summary::after { transition: none; } }
 /* An inline link in a sheet's hint ("all your verses") still gets a 44px tap area. */
 .sheet .hint a { display: inline-block; padding: 12px 0; margin: -12px 0; }
+
+/* The Account section (account-view.js): the privacy note and the "I've read" box. */
+.privacy { margin: 8px 0 12px; font-size: 15px; }
+.privacy summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.privacy ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink); }
+.token-form .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.check-row input { width: 22px; height: 22px; margin: 0; flex: none; }
