@@ -50,7 +50,7 @@ Then `account-view.js` applies the merge here like the notes sync: `diffStores`,
 - **Erase** (offered after sign-out, after deleting the account, and for a phone linked to another account) empties the owner's stores and tombstones, the cached library, and the tane-data link with its sync and widget state (`githubToken`, `notes*`, `widget*`), plus the account link. The token reaches the owner's private repo, so it must not stay on a phone handed to someone else.
 - **Delete my account...** confirms, calls the backend's `delete_my_account()` (public schema), which removes the person and every row they own in every app, forgets the session, then asks whether to erase this phone too. Kept data stays linked to the deleted account, so it can never sync to whoever signs in next, only be erased.
 - **Export** is the existing Export backup in the same sheet: everything the person wrote.
-- **Sign out** tells the sign-in service (best effort), forgets the session on this device, then offers to erase. Kept data stays linked to this account.
+- **Sign out** first sends the latest edits up (a quiet sync, on a linked device), tells the sign-in service (best effort), forgets the session on this device, then offers to erase; the erase prompt says whether the account has everything, the last sync failed, or the data was never sent. Kept data stays linked to this account.
 
 ## Not collected
 

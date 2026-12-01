@@ -1,0 +1,1 @@
+{"date": "2026-12-02", "project": "tane", "summary": "tane on accounts: optional email-code sign-in with account sync (merged record by record), delete account and erase, shipped switched off until the backend config lands; backup import now merges instead of replacing.", "pr": 13, "why": "Going-public plan phase 3: the owner signs in on any device without the GitHub token."}

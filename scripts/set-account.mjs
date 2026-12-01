@@ -18,12 +18,14 @@ if (!url || !key || problem) {
 }
 
 const cfgPath = "account-config.js";
-let cfg = readFileSync(cfgPath, "utf8");
-cfg = cfg.replace(/export const ACCOUNT_URL = "[^"]*";/, `export const ACCOUNT_URL = ${JSON.stringify(url)};`)
-  .replace(/export const ACCOUNT_KEY = "[^"]*";/, `export const ACCOUNT_KEY = ${JSON.stringify(key)};`);
-writeFileSync(cfgPath, cfg);
-
-let html = readFileSync("index.html", "utf8");
-html = html.replace(/connect-src [^;"]+/, `connect-src ${CONNECT_BASE} ${url}`);
-writeFileSync("index.html", html);
+const cfg = readFileSync(cfgPath, "utf8");
+const urlRe = /export const ACCOUNT_URL = "[^"]*";/, keyRe = /export const ACCOUNT_KEY = "[^"]*";/, cspRe = /connect-src [^;"]+/;
+const html = readFileSync("index.html", "utf8");
+// A pattern that no longer matches would silently change nothing: stop instead.
+if (!urlRe.test(cfg) || !keyRe.test(cfg) || !cspRe.test(html)) {
+  console.error("Nothing was changed: account-config.js or index.html no longer has the line this script edits (ACCOUNT_URL, ACCOUNT_KEY or the CSP connect-src). Update the script.");
+  process.exit(1);
+}
+writeFileSync(cfgPath, cfg.replace(urlRe, `export const ACCOUNT_URL = ${JSON.stringify(url)};`).replace(keyRe, `export const ACCOUNT_KEY = ${JSON.stringify(key)};`));
+writeFileSync("index.html", html.replace(cspRe, `connect-src ${CONNECT_BASE} ${url}`));
 console.log(`tane now signs in to ${url}. Run npm run check, then commit account-config.js and index.html.`);

@@ -33,9 +33,9 @@ export function initDataSheet(appApi) {
     const el = e.target.closest("[data-act]");
     if (!el) return;
     if (el.dataset.act === "close") { dialog().close(); return; }
-    // The clipboard write must start inside the tap itself.
     // The Account section runs its own one-at-a-time guard and redraws itself.
     if (handleAccountAct(el.dataset.act)) return;
+    // The clipboard write must start inside the tap itself.
     if (el.dataset.act === "copy-widget") { if (!busy.has("copy-widget")) { busy.add("copy-widget"); copyWidgetScript().finally(() => busy.delete("copy-widget")); } return; }
     once(el.dataset.act, () => onAct(el.dataset.act));
   });
@@ -287,16 +287,23 @@ async function onImportFile(e) {
   const summary = OWNER_STORES.filter((k) => k in r.backup.stores).map((k) => `${k}: ${c[k]}`).join(", ");
   if (!confirm(`Merge this backup (${summary}) into what you wrote on this device? Nothing is replaced: for the same note the newer edit wins, and deletes stay deleted. The library and the token are not touched.`)) return;
   const stores = Object.fromEntries(FILE_STORES.filter((k) => k in r.backup.stores).map((k) => [k, r.backup.stores[k]]));
+  let result;
   try {
     const local = await dump(FILE_STORES);
     const merged = mergeStores(local, stores, KEY_PATHS, RESOLVERS);
-    await applyChanges(diffStores(local, merged, KEY_PATHS));
+    result = await applyChanges(diffStores(local, merged, KEY_PATHS));
   } catch (err) { say(`Import failed, nothing changed: ${err?.message || err}`, "bad"); return; }
-  // Restored notes have not reached tane-data: keep them pending until a sync does.
-  try { await setDevice("notesPending", true); } catch {}
-  await app.mine.refresh();
-  app.mine.scheduleSync();
+  if (result.applied) {
+    // Merged notes have not reached tane-data: keep them pending until a sync does.
+    try { await setDevice("notesPending", true); }
+    catch (err) { console.warn("tane: could not mark notes pending after import", err); }
+    await app.mine.refresh();
+    app.mine.scheduleSync();
+  }
   await renderSheet();
-  say("Backup imported.", "good");
-  announce("Backup imported.");
+  const msg = result.skipped
+    ? `Backup merged, but ${result.skipped} record${result.skipped === 1 ? "" : "s"} changed meanwhile and were left as they are. Import the file again to finish.`
+    : result.applied ? "Backup imported." : "Backup imported: this device already had everything in it.";
+  say(msg, result.skipped ? "bad" : "good");
+  announce(msg);
 }

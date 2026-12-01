@@ -26,7 +26,7 @@ const SCHEMA = "tane";
 // Never rows: the library is source content (it comes from tane-data) and
 // meta holds this device's own facts.
 const NEVER_SYNCED = new Set(["library", "meta"]);
-const syncable = (store, keyPaths) => !NEVER_SYNCED.has(store) && !!keyPaths[store];
+const syncable = (store, keyPaths) => typeof store === "string" && !NEVER_SYNCED.has(store) && Object.hasOwn(keyPaths, store);
 
 export class AccountError extends Error {
   constructor(message, status = 0, code = "") {
@@ -73,7 +73,7 @@ async function call(cfg, fetchFn, path, { method = "GET", token, profile, body, 
 
 function explain(status, code, msg) {
   if (code === "otp_disabled" || code === "signup_disabled" || /signups not allowed/i.test(msg)) return "That email has not been invited. Ask the owner for an invite.";
-  if (code === "otp_expired" || /expired|invalid/i.test(msg) && status < 500 && /token|otp|code/i.test(msg)) return "That code is wrong or has expired. Ask for a new one.";
+  if (code === "otp_expired" || (/expired|invalid/i.test(msg) && status < 500 && /token|otp|code/i.test(msg))) return "That code is wrong or has expired. Ask for a new one.";
   if (status === 429 || code === "over_email_send_rate_limit" || code === "over_request_rate_limit") return "Too many tries. Wait a minute and try again.";
   if (status === 401 || code === "refresh_token_not_found" || code === "session_not_found" || code === "bad_jwt") return "You are signed out. Sign in again.";
   if (status >= 500) return `The tane server had a problem (${status}). Try again later.`;
@@ -174,7 +174,8 @@ export function rowsToStores(rows, keyPaths) {
   for (const row of rows) {
     if (!syncable(row.store, keyPaths) || row.store === TOMBSTONES) continue;
     if (!row.deleted) {
-      if (row.data && typeof row.data === "object") out[row.store].push(row.data);
+      // A record without its key (malformed, or from a newer tane) is left out.
+      if (row.data && typeof row.data === "object" && row.data[keyPaths[row.store]] != null) out[row.store].push(row.data);
       continue;
     }
     let key;
