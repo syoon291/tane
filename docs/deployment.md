@@ -17,10 +17,11 @@ GitHub Pages, source GitHub Actions. The URL is in `docs/docsic.json`. The repo 
 
 ## Offline (service worker)
 
-`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. Bump `CACHE` when the shell list changes so old caches are cleared (`tane-v10` since wave 7 added `widget.js` and `scriptable/tane-quote.js`, the widget's script, which the Pages workflow also copies).
+`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. Bump `CACHE` when the shell list changes so old caches are cleared (`tane-v11` since accounts added `account.js`, `account-view.js` and `account-config.js`).
 
 ## Owner steps
 
 - Create `syoon291/tane-data` (private) and let furikaeri's export write `library/latest.json`.
 - Make the fine-grained token (the app's welcome card lists the exact settings) and paste it into the Data sheet once.
 - Add the app to the iPhone home screen.
+- Accounts (optional, later): once the backend project exists, run `node scripts/set-account.mjs <project url> <publishable key>`, then `npm run check`, and ship `account-config.js` and `index.html` in their own PR ([accounts.md](accounts.md#turned-on-by-config)).

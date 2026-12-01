@@ -60,7 +60,7 @@ The day's idea is a regular `.card` (source content). Its reason is a word chip 
 
 ### Home screen widget
 
-In the Data sheet: `.script-link` ("Show the script", an `--accent` 44px link) and `.widget-steps` (a disclosure whose summary is a 44px `--accent` row). The widget itself (Scriptable) uses its own colors that follow light and dark: a warm off-white or dark gray ground, the quote in Georgia italic in the ink color, the creator and claim in a softer gray, and "tane · Today" in the accent green.
+In the Data sheet: `.script-link` ("Show the script", an `--accent` 44px link) and `.widget-steps` (a disclosure whose summary is a 44px `--accent` row). The Account section ([accounts.md](accounts.md)) reuses `.token-form` for its email and code forms and adds `.privacy` (the privacy note: a disclosure like `.widget-steps`, its list in `--ink`) and `.check-row` (the 44px "I've read" checkbox row, a 22px box). The widget itself (Scriptable) uses its own colors that follow light and dark: a warm off-white or dark gray ground, the quote in Georgia italic in the ink color, the creator and claim in a softer gray, and "tane · Today" in the accent green.
 
 ## Icon
 

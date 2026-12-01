@@ -7,6 +7,7 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { contrastFailures } from "./contrast.mjs";
 import { parseLibrary } from "../library.js";
+import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
@@ -44,13 +45,20 @@ for (const m of MODULES) {
 const html = readFileSync("index.html", "utf8");
 for (const [, f] of html.matchAll(/(?:href|src)="([^":#?]+)"/g)) if (f !== "./" && !shell.includes(f)) fail(`index.html loads ${f}, but sw.js does not precache it`);
 
-// The page runs no third-party or inline code and talks only to this site
-// and the GitHub API (tane-data).
+// The page runs no third-party or inline code and talks only to this site,
+// the GitHub API (tane-data) and, once account-config.js names it, the
+// owner's backend project and no other.
 const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
 if (!csp) fail("index.html has no Content-Security-Policy meta");
 const directive = (name) => csp.split(";").map((d) => d.trim().split(/\s+/)).find((d) => d[0] === name)?.slice(1).join(" ");
 if (directive("script-src") !== "'self'") fail(`CSP script-src must be exactly 'self', found ${directive("script-src")}`);
-const CONNECT = "'self' https://api.github.com";
+const cfgText = readFileSync("account-config.js", "utf8");
+const cfgValue = (name) => cfgText.match(new RegExp(`export const ${name} = "([^"]*)";`))?.[1];
+const accountUrl = cfgValue("ACCOUNT_URL"), accountKey = cfgValue("ACCOUNT_KEY");
+if (accountUrl === undefined || accountKey === undefined) fail("account-config.js must export ACCOUNT_URL and ACCOUNT_KEY as plain strings");
+const cfgProblem = accountConfigProblem(accountUrl, accountKey);
+if (cfgProblem) fail(cfgProblem);
+const CONNECT = connectFor(accountUrl);
 if (directive("connect-src") !== CONNECT) fail(`CSP connect-src must be exactly ${CONNECT}, found ${directive("connect-src")}`);
 // The one frame allowed is Spotify's player (player.js), and nothing else.
 const FRAME = "https://open.spotify.com";
@@ -63,6 +71,11 @@ for (const f of ["index.html", ...MODULES]) {
 }
 // Only sync.js talks to GitHub.
 for (const m of MODULES.filter((m) => m !== "sync.js")) if (readFileSync(m, "utf8").includes("api.github.com")) fail(`${m} calls the GitHub API; only sync.js may`);
+// Only account.js talks to the backend, nothing names a Supabase host but the
+// config, and only account-view.js reads the config.
+for (const m of MODULES.filter((m) => m !== "account-config.js")) if (/supabase\.co/.test(readFileSync(m, "utf8"))) fail(`${m} names a Supabase address; only account-config.js may`);
+for (const m of MODULES.filter((m) => m !== "account.js")) if (/\/(auth|rest)\/v1\//.test(readFileSync(m, "utf8"))) fail(`${m} calls the backend; only account.js may`);
+for (const m of MODULES.filter((m) => m !== "account-view.js")) if (/(from|import)\s*\(?\s*["'][^"']*account-config\.js["']/.test(readFileSync(m, "utf8"))) fail(`${m} imports account-config.js; only account-view.js may`);
 
 // The Pages workflow copies an explicit file list into the site: every precached file must be in it.
 const wf = readFileSync(".github/workflows/pages.yml", "utf8").match(/cp -R ([^\n]*) _site\//);
@@ -88,4 +101,4 @@ for (const f of [...MODULES, ...SCRIPTS, "sw.js", "index.html", "demo/library.js
 const low = contrastFailures(readFileSync("styles.css", "utf8"));
 if (low.length) fail(`contrast below the floor in styles.css:\n  ${low.join("\n  ")}`);
 
-console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight, demo library valid (${demo.library.ideas.length} ideas, ${demo.library.verses.length} placeholder verses), contrast meets its floors`);
+console.log(`ok: ${MODULES.length} modules parse, manifest valid, ${shell.length} shell files precached and published, CSP tight (accounts ${accountUrl ? "on" : "off"}), demo library valid (${demo.library.ideas.length} ideas, ${demo.library.verses.length} placeholder verses), contrast meets its floors`);
