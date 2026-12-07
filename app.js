@@ -228,7 +228,7 @@ function render() {
   const route = parseHash(location.hash);
   const api = mineApi();
   if (state.failed) {
-    view.innerHTML = `<h2 class="page-title" tabindex="-1" data-focus>Something went wrong</h2><div class="card"><p>${esc(state.failed)}</p></div>`;
+    view.innerHTML = `<h2 class="page-title" tabindex="-1" data-focus>tane could not open</h2><div class="card stack"><p>${esc(state.failed)}</p><button class="btn" type="button" data-act="retry">Try again</button></div>`;
   } else if (route.tab === "mine") {
     view.innerHTML = renderMine(route, state.index, api, { query: state.mineQuery, syncLine: syncLine(), filter: state.mineFilter });
   } else if (route.tab === "verses") {
@@ -626,6 +626,7 @@ view.addEventListener("click", (e) => {
   if (act === "link") openDataSheet(true);
   if (act === "account-open") openDataSheet(false, { section: "account" });
   if (act === "reload") { el.disabled = true; app.reload(); }
+  if (act === "retry") location.reload();
   if (act === "note" || act === "reply") noteOn(el);
   if (act === "today-another") another();
   if (act === "fold") fold([el.dataset.id], el.getAttribute("aria-expanded") === "true");

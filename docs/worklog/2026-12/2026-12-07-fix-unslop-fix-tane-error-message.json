@@ -1,0 +1,1 @@
+{"date": "2026-12-07", "project": "tane", "summary": "The startup failure screen now says tane could not open, keeps the cause, and offers Try again instead of a generic Something went wrong.", "pr": 14, "why": "unslop-anything flagged the generic error heading; an error should name what failed and offer a next step."}

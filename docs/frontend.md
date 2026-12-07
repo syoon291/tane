@@ -104,4 +104,6 @@ At the top, the "Bible verses (NIV)" switch (a `role="switch"` button; off hides
 2. Otherwise the cached record in the `library` store, if any.
 3. No library: the welcome card (two owner steps with the exact token settings, "Paste the token", "Look around with demo ideas"); if linked but nothing loaded yet, "Waiting for your library" with the last error and Reload.
 
+If storage will not open (or the demo library cannot be read), the page shows "tane could not open" with the cause and a Try again button that reloads the page.
+
 When linked, the library reloads by itself once a local day (`reloadDue`) while online.
