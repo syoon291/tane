@@ -32,7 +32,8 @@
 // widget/today.json for the Scriptable widget. Device keys: widgetKey (the
 // fingerprint of the file last written), widgetSentAt, widgetError. A widget
 // failure never fails the notes sync.
-import { getAll, putMine, delMine, dump, applyChanges, getDevice, setDevice, delDevice, KEY_PATHS } from "./db.js";
+import * as defaultDb from "./db.js";
+import { KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { buildBackup, parseBackup, FILE_STORES } from "./backup.js";
 import { mergeSync, reloadDue, writeWidget } from "./sync.js";
@@ -47,23 +48,49 @@ import { ambianceRecord, ambianceId, newSong, playedSong } from "./music.js";
 
 const TOKEN = "githubToken";
 const SYNC_DELAY_MS = 2500;
+const STORE_FIELD = {
+  notes: "notes",
+  myIdeas: "ideas",
+  marks: "marks",
+  visits: "visits",
+  days: "days",
+  collections: "collections",
+  collectionItems: "members",
+  myVerses: "myVerses",
+  verseTies: "ties",
+  verseCards: "cards",
+  ambiances: "ambiances",
+  songs: "songs",
+};
 
 // widget: () => ({ ix, open }) or null: the library index and the app's link
 // for the widget's file (null while there is no library).
-export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false, widget = () => null } = {}) {
+export function createMine({ demo = false, onChange = () => {}, online = () => navigator.onLine !== false, widget = () => null, db = defaultDb, fetchFn } = {}) {
   const data = { notes: [], ideas: [], marks: [], visits: [], days: [], collections: [], members: [], myVerses: [], ties: [], cards: [], ambiances: [], songs: [] };
+  const index = Object.fromEntries(Object.keys(data).map((k) => [k, new Map()]));
+  let sortedCollections = [];
   const status = { syncing: false, syncedAt: null, error: "", linked: false, pending: false, widgetSentAt: null, widgetError: "" };
   let timer = null, running = null, again = false, visitedDuringSync = false;
 
+  function rebuildIndexes() {
+    for (const k of Object.keys(data)) {
+      const m = new Map();
+      for (const r of data[k]) m.set(r.id, r);
+      index[k] = m;
+    }
+    sortedCollections = sortCollections(data.collections);
+  }
+
   async function load() {
     if (demo) return;
-    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members, data.myVerses, data.ties, data.cards, data.ambiances, data.songs] = await Promise.all([getAll("notes"), getAll("myIdeas"), getAll("marks"), getAll("visits"), getAll("days"), getAll("collections"), getAll("collectionItems"), getAll("myVerses"), getAll("verseTies"), getAll("verseCards"), getAll("ambiances"), getAll("songs")]);
-    status.syncedAt = await getDevice("notesSyncedAt", null);
-    status.error = await getDevice("notesSyncError", "");
-    status.linked = !!(await getDevice(TOKEN, null));
-    status.pending = !!(await getDevice("notesPending", false));
-    status.widgetSentAt = await getDevice("widgetSentAt", null);
-    status.widgetError = await getDevice("widgetError", "");
+    [data.notes, data.ideas, data.marks, data.visits, data.days, data.collections, data.members, data.myVerses, data.ties, data.cards, data.ambiances, data.songs] = await Promise.all([db.getAll("notes"), db.getAll("myIdeas"), db.getAll("marks"), db.getAll("visits"), db.getAll("days"), db.getAll("collections"), db.getAll("collectionItems"), db.getAll("myVerses"), db.getAll("verseTies"), db.getAll("verseCards"), db.getAll("ambiances"), db.getAll("songs")]);
+    rebuildIndexes();
+    status.syncedAt = await db.getDevice("notesSyncedAt", null);
+    status.error = await db.getDevice("notesSyncError", "");
+    status.linked = !!(await db.getDevice(TOKEN, null));
+    status.pending = !!(await db.getDevice("notesPending", false));
+    status.widgetSentAt = await db.getDevice("widgetSentAt", null);
+    status.widgetError = await db.getDevice("widgetError", "");
   }
 
   // The read side the views use.
@@ -72,49 +99,67 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       demo,
       notes: data.notes,
       ideas: data.ideas,
-      note: (id) => data.notes.find((n) => n.id === id) ?? null,
-      idea: (id) => data.ideas.find((m) => m.id === id) ?? null,
+      note: (id) => index.notes.get(id) ?? null,
+      idea: (id) => index.ideas.get(id) ?? null,
       about: (type, id) => { const r = mineAbout(type, id, data.notes, data.ideas, ix); return { notes: r.notes, ideas: r.ideas }; },
       marks: data.marks,
       visits: data.visits,
-      mark: (kind, id) => data.marks.find((m) => m.id === markId(kind, id)) ?? null,
-      visit: (kind, id) => data.visits.find((v) => v.id === markId(kind, id)) ?? null,
+      mark: (kind, id) => index.marks.get(markId(kind, id)) ?? null,
+      visit: (kind, id) => index.visits.get(markId(kind, id)) ?? null,
       days: data.days,
-      day: (key) => data.days.find((d) => d.id === key) ?? null,
-      collections: sortCollections(data.collections),
+      day: (key) => index.days.get(key) ?? null,
+      collections: sortedCollections,
       members: data.members,
-      collection: (id) => data.collections.find((c) => c.id === id) ?? null,
+      collection: (id) => index.collections.get(id) ?? null,
       // The collections (records, by name) one item is in.
-      collectionsOf: (type, id) => { const ids = new Set(collectionsOf(data.members, type, id)); return sortCollections(data.collections.filter((c) => ids.has(c.id))); },
+      collectionsOf: (type, id) => { const ids = new Set(collectionsOf(data.members, type, id)); return sortedCollections.filter((c) => ids.has(c.id)); },
       membersOf: (id) => membersOf(data.members, id),
       // Verses: the owner's records (verses.js allVerses joins them with the library's).
       verseData: { myVerses: data.myVerses, ties: data.ties, cards: data.cards },
       cards: data.cards,
-      card: (key) => data.cards.find((c) => c.id === key) ?? null,
+      card: (key) => index.cards.get(key) ?? null,
       // Music: the owner's records (music.js ambianceFor / songsFor read them).
       ambiances: data.ambiances,
       songs: data.songs,
     };
   }
 
-  // Memory writes for the demo, stamped like db.js does.
-  function memWrite(writes, dels, at) {
-    const list = (store) => ({ notes: data.notes, myIdeas: data.ideas, marks: data.marks, visits: data.visits, days: data.days, collections: data.collections, collectionItems: data.members, myVerses: data.myVerses, verseTies: data.ties, verseCards: data.cards, ambiances: data.ambiances, songs: data.songs })[store];
-    for (const { store, key } of dels) { const l = list(store); const i = l.findIndex((r) => r.id === key); if (i >= 0) l.splice(i, 1); }
-    for (const { store, record } of writes) {
-      const l = list(store); const r = { ...record, editedAt: at }; const i = l.findIndex((x) => x.id === r.id);
-      if (i >= 0) l[i] = r; else l.push(r);
+  // Update in-memory arrays and Map indexes incrementally, stamped like db.js does.
+  function applyLocal(writes, dels, at) {
+    let colsChanged = false;
+    for (const { store, key } of dels) {
+      const f = STORE_FIELD[store];
+      if (!f || !index[f].delete(key)) continue;
+      const l = data[f];
+      const i = l.findIndex((r) => r.id === key);
+      if (i >= 0) l.splice(i, 1);
+      if (f === "collections") colsChanged = true;
     }
+    for (const { store, record } of writes) {
+      const f = STORE_FIELD[store];
+      if (!f) continue;
+      const r = { ...record, editedAt: at };
+      const had = index[f].has(r.id);
+      index[f].set(r.id, r);
+      const l = data[f];
+      if (had) {
+        const i = l.findIndex((x) => x.id === r.id);
+        if (i >= 0) l[i] = r; else l.push(r);
+      } else l.push(r);
+      if (f === "collections") colsChanged = true;
+    }
+    if (colsChanged) sortedCollections = sortCollections(data.collections);
   }
 
   async function write(writes, dels = []) {
     const at = new Date().toISOString();
-    if (demo) memWrite(writes, dels, at);
+    if (demo) applyLocal(writes, dels, at);
     else {
-      if (dels.length) await delMine(dels, writes, at); else await putMine(writes, at);
+      if (dels.length) await db.delMine(dels, writes, at); else await db.putMine(writes, at);
+      applyLocal(writes, dels, at);
       if (running) again = true;
-      await setDevice("notesPending", true);
-      await load();
+      status.pending = true;
+      await db.setDevice("notesPending", true);
     }
     onChange();
     scheduleSync();
@@ -133,8 +178,9 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   const unCollect = (type, id) => data.members.filter((m) => m.type === type && m.itemId === id).map((m) => ({ store: "collectionItems", key: m.id }));
   function deleteNote(id) { return write([], [{ store: "notes", key: id }, ...unCollect("note", id)]); }
   function deleteIdea(id) {
-    const idea = data.ideas.find((m) => m.id === id);
-    const from = idea?.fromNote ? data.notes.find((n) => n.id === idea.fromNote && n.ideaId === id) : null;
+    const idea = index.ideas.get(id);
+    const note = idea?.fromNote ? index.notes.get(idea.fromNote) : null;
+    const from = note?.ideaId === id ? note : null;
     const writes = from ? [{ store: "notes", record: (({ ideaId, ...rest }) => rest)(from) }] : [];
     return write(writes, [{ store: "myIdeas", key: id }, ...unCollect("myIdea", id)]);
   }
@@ -153,7 +199,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   }
 
   async function renameCollection(id, name) {
-    const c = data.collections.find((x) => x.id === id);
+    const c = index.collections.get(id);
     if (!c) return { error: "That collection is gone." };
     const n = cleanName(name);
     if (!n) return { error: "Give the collection a name." };
@@ -170,8 +216,8 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // Put an item in a collection (on) or take it out.
   function setCollected(collectionId, type, id, on) {
     const key = memberId(collectionId, type, id);
-    const has = data.members.some((m) => m.id === key);
-    if (on === has || (on && !data.collections.some((c) => c.id === collectionId))) return Promise.resolve();
+    const has = index.members.has(key);
+    if (on === has || (on && !index.collections.has(collectionId))) return Promise.resolve();
     return on ? write([{ store: "collectionItems", record: memberRecord(collectionId, type, id) }]) : write([], [{ store: "collectionItems", key }]);
   }
 
@@ -181,7 +227,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // or null to undo it (back to a suggestion, or gone when it was added).
   function setTie(key, reference, type, id, choice) {
     const tid = tieId(key, type, id);
-    const had = data.ties.find((t) => t.id === tid);
+    const had = index.ties.get(tid);
     if (!choice) return had ? write([], [{ store: "verseTies", key: tid }]) : Promise.resolve();
     if (had?.choice === choice) return Promise.resolve();
     return write([{ store: "verseTies", record: tieRecord(key, type, id, choice, reference) }]);
@@ -193,7 +239,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   async function saveVerse(reference, text, tieTo = null) {
     const made = newVerse(reference, text);
     if (made.error) return made;
-    const had = data.myVerses.find((v) => v.id === made.record.id);
+    const had = index.myVerses.get(made.record.id);
     const record = had ? { ...had, reference: made.record.reference, text: made.record.text || had.text } : made.record;
     const writes = [{ store: "myVerses", record }];
     if (tieTo) writes.push({ store: "verseTies", record: tieRecord(record.id, tieTo.type, tieTo.id, tieTo.suggested ? "kept" : "added", record.reference) });
@@ -203,7 +249,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
 
   // The owner's own words for a verse (from their Bible), or "" to go back to the suggestion's.
   async function setVerseWords(key, reference, text) {
-    const had = data.myVerses.find((v) => v.id === key);
+    const had = index.myVerses.get(key);
     const words = cleanText(text);
     if (!had && !words) return { record: null };
     const record = had ? { ...had, text: words } : { id: key, reference, text: words, createdAt: new Date().toISOString() };
@@ -214,23 +260,23 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   // A verse the owner added: it, the places they tied it and its card go.
   function deleteVerse(key) {
     const dels = [
-      ...(data.myVerses.some((v) => v.id === key) ? [{ store: "myVerses", key }] : []),
+      ...(index.myVerses.has(key) ? [{ store: "myVerses", key }] : []),
       ...data.ties.filter((t) => t.ref === key).map((t) => ({ store: "verseTies", key: t.id })),
-      ...(data.cards.some((c) => c.id === key) ? [{ store: "verseCards", key }] : []),
+      ...(index.cards.has(key) ? [{ store: "verseCards", key }] : []),
     ];
     return dels.length ? write([], dels) : Promise.resolve();
   }
 
   // Start memorizing a verse (on) or stop (its progress goes with it).
   function setCard(key, reference, on) {
-    const has = data.cards.some((c) => c.id === key);
+    const has = index.cards.has(key);
     if (on === has) return Promise.resolve();
     return on ? write([{ store: "verseCards", record: newCard(key, reference) }]) : write([], [{ store: "verseCards", key }]);
   }
 
   // One review answered: the card's next day (memorize.js grade).
   function gradeCard(key, got) {
-    const c = data.cards.find((x) => x.id === key);
+    const c = index.cards.get(key);
     return c ? write([{ store: "verseCards", record: grade(c, got) }]) : Promise.resolve();
   }
 
@@ -246,7 +292,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
 
   function removeAmbiance(type, id) {
     const key = ambianceId(type, id);
-    return data.ambiances.some((a) => a.id === key) ? write([], [{ store: "ambiances", key }]) : Promise.resolve();
+    return index.ambiances.has(key) ? write([], [{ store: "ambiances", key }]) : Promise.resolve();
   }
 
   // A song of the owner's for an item. The same song again keeps its plays
@@ -254,53 +300,54 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   async function addSong(type, id, input, name = "", note = "") {
     const made = newSong(type, id, input, name, note);
     if (made.error) return made;
-    const had = data.songs.find((x) => x.id === made.record.id);
+    const had = index.songs.get(made.record.id);
     const record = had ? { ...had, text: name.trim() || !had.kind ? made.record.text : had.text, ...(made.record.note ? { note: made.record.note } : {}) } : made.record;
     await write([{ store: "songs", record }]);
     return { record, again: !!had };
   }
 
   function removeSong(key) {
-    return data.songs.some((x) => x.id === key) ? write([], [{ store: "songs", key }]) : Promise.resolve();
+    return index.songs.has(key) ? write([], [{ store: "songs", key }]) : Promise.resolve();
   }
 
   // Played from tane: one more play (the ranking).
   function playSong(key) {
-    const had = data.songs.find((x) => x.id === key);
+    const had = index.songs.get(key);
     return had ? write([{ store: "songs", record: playedSong(had) }]) : Promise.resolve();
   }
 
   // Covered and priority, set by hand: saved and synced like a note.
   function setMark(kind, id, change) {
-    const prev = data.marks.find((m) => m.id === markId(kind, id)) ?? null;
+    const prev = index.marks.get(markId(kind, id)) ?? null;
     return write([{ store: "marks", record: markRecord(prev, kind, id, change) }]);
   }
 
   // One more open of an item. No re-render and no sync of its own: the record
   // is updated in memory, saved, and goes out with the next sync.
   async function recordVisit(kind, id, now = new Date()) {
-    const i = data.visits.findIndex((v) => v.id === markId(kind, id));
-    const record = { ...visitRecord(i >= 0 ? data.visits[i] : null, kind, id, now), editedAt: now.toISOString() };
-    if (i >= 0) data.visits[i] = record; else data.visits.push(record);
+    const prev = index.visits.get(markId(kind, id)) ?? null;
+    const at = now.toISOString();
+    const record = { ...visitRecord(prev, kind, id, now), editedAt: at };
+    applyLocal([{ store: "visits", record }], [], at);
     if (demo) return;
     try {
-      await putMine([{ store: "visits", record }], record.editedAt);
+      await db.putMine([{ store: "visits", record }], at);
       if (running) visitedDuringSync = true;
-      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+      if (!status.pending) { status.pending = true; await db.setDevice("notesPending", true); }
     } catch { /* a lost visit is only a lost "recent" entry */ }
   }
 
   // Today's idea (today.js): saved quietly like a visit, so opening Today
   // never starts a sync of its own; it goes out with the next one.
   async function saveDay(record, now = new Date()) {
-    const r = { ...record, editedAt: now.toISOString() };
-    const i = data.days.findIndex((d) => d.id === r.id);
-    if (i >= 0) data.days[i] = r; else data.days.push(r);
+    const at = now.toISOString();
+    const r = { ...record, editedAt: at };
+    applyLocal([{ store: "days", record: r }], [], at);
     if (demo) return;
     try {
-      await putMine([{ store: "days", record: r }], r.editedAt);
+      await db.putMine([{ store: "days", record: r }], at);
       if (running) visitedDuringSync = true;
-      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+      if (!status.pending) { status.pending = true; await db.setDevice("notesPending", true); }
     } catch { /* kept in memory for this visit; picked again next time */ }
   }
 
@@ -312,14 +359,11 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     const { plan, changed } = planAhead(ix, api(ix), data.days, dayKey(now));
     if (changed.length) {
       const at = now.toISOString();
-      for (const rec of changed) {
-        const r = { ...rec, editedAt: at };
-        const i = data.days.findIndex((d) => d.id === r.id);
-        if (i >= 0) data.days[i] = r; else data.days.push(r);
-      }
-      await putMine(changed.map((record) => ({ store: "days", record })), at);
+      const writes = changed.map((record) => ({ store: "days", record }));
+      applyLocal(writes, [], at);
+      await db.putMine(writes, at);
       if (running) visitedDuringSync = true;
-      if (!status.pending) { status.pending = true; await setDevice("notesPending", true); }
+      if (!status.pending) { status.pending = true; await db.setDevice("notesPending", true); }
     }
     return plan;
   }
@@ -330,17 +374,17 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       const plan = await planDays(w.ix);
       const body = widgetBody(w.ix, plan, w.open);
       const key = bodyKey(body);
-      if (key === (await getDevice("widgetKey", null)) && !status.widgetError) return;
+      if (key === (await db.getDevice("widgetKey", null)) && !status.widgetError) return;
       const now = new Date();
-      await writeWidget(token, widgetText(body, now), { message: `tane widget ${now.toISOString()}` });
-      await setDevice("widgetKey", key);
-      await setDevice("widgetSentAt", now.toISOString());
-      await delDevice("widgetError");
+      await writeWidget(token, widgetText(body, now), { message: `tane widget ${now.toISOString()}`, ...(fetchFn ? { fetchFn } : {}) });
+      await db.setDevice("widgetKey", key);
+      await db.setDevice("widgetSentAt", now.toISOString());
+      await db.delDevice("widgetError");
       status.widgetSentAt = now.toISOString();
       status.widgetError = "";
     } catch (e) {
       status.widgetError = e?.message || String(e);
-      try { await setDevice("widgetError", status.widgetError); } catch {}
+      try { await db.setDevice("widgetError", status.widgetError); } catch {}
     }
   }
 
@@ -353,11 +397,13 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
   }
 
   // One sync at a time; a write during a sync runs one more after it.
-  function sync() {
+  // silent: background sync on leaving the app (a mid-flight abort must not
+  // persist a false notesSyncError banner).
+  function sync({ silent = false } = {}) {
     if (demo) return Promise.resolve({ ok: false, message: "The demo is never synced." });
-    if (running) { again = true; return running; }
+    if (running) { if (!silent) again = true; return running; }
     running = (async () => {
-      try { return await syncOnce(); }
+      try { return await syncOnce({ silent }); }
       finally {
         running = null;
         if (again) { again = false; scheduleSync(); }
@@ -366,10 +412,14 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
     return running;
   }
 
-  async function syncOnce() {
+  async function syncOnce({ silent = false } = {}) {
     let token;
-    try { token = await getDevice(TOKEN, null); }
-    catch (e) { status.error = `This device's settings could not be read: ${e?.message || e}`; onChange(); return { ok: false, message: status.error }; }
+    try { token = await db.getDevice(TOKEN, null); }
+    catch (e) {
+      const message = `This device's settings could not be read: ${e?.message || e}`;
+      if (!silent) { status.error = message; onChange(); }
+      return { ok: false, message };
+    }
     status.linked = !!token;
     if (!token) return { ok: false, message: "Link tane-data in the Data sheet to sync your notes." };
     status.syncing = true;
@@ -380,7 +430,7 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
       const now = new Date();
       // The planned days go out with this sync (planned again after the merge).
       if (w?.ix) { try { await planDays(w.ix, now); } catch { /* planned again after the merge */ } visitedDuringSync = false; }
-      const local = await dump(FILE_STORES);
+      const local = await db.dump(FILE_STORES);
       let merged = local;
       const { sha } = await mergeSync(token, (remote) => {
         merged = local;
@@ -391,27 +441,30 @@ export function createMine({ demo = false, onChange = () => {}, online = () => n
           merged = mergeStores(local, parsed.backup.stores, KEY_PATHS, RESOLVERS);
         }
         return JSON.stringify(buildBackup(merged, now), null, 2);
-      }, { message: `tane sync ${now.toISOString()}` });
-      await setDevice("notesSha", sha);
+      }, { message: `tane sync ${now.toISOString()}`, ...(fetchFn ? { fetchFn } : {}) });
+      await db.setDevice("notesSha", sha);
       let applied, skipped;
-      try { ({ applied, skipped } = await applyChanges(diffStores(local, merged, KEY_PATHS))); }
+      try { ({ applied, skipped } = await db.applyChanges(diffStores(local, merged, KEY_PATHS))); }
       catch (e) { throw new Error(`Saved to tane-data, but this phone could not be updated: ${e.message} Sync again to finish.`); }
       // A record edited while syncing was left as it is; the next sync sends it.
       if (!skipped) {
-        await setDevice("notesSyncedAt", now.toISOString());
+        await db.setDevice("notesSyncedAt", now.toISOString());
         status.syncedAt = now.toISOString();
         // Only what was dumped went out: a write after the dump keeps it pending.
-        if (!again && !visitedDuringSync) { await delDevice("notesPending"); status.pending = false; }
+        if (!again && !visitedDuringSync) { await db.delDevice("notesPending"); status.pending = false; }
       } else again = true;
-      await delDevice("notesSyncError");
+      await db.delDevice("notesSyncError");
       status.error = "";
       await load();
       if (w?.ix) await sendWidget(token, w);
       return { ok: true, applied, message: `Notes synced.${applied ? ` ${applied} ${applied === 1 ? "record" : "records"} came from tane-data.` : ""}` };
     } catch (e) {
-      status.error = e?.message || String(e);
-      try { await setDevice("notesSyncError", status.error); } catch {}
-      return { ok: false, message: status.error };
+      const message = e?.message || String(e);
+      if (!silent) {
+        status.error = message;
+        try { await db.setDevice("notesSyncError", status.error); } catch {}
+      }
+      return { ok: false, message };
     } finally {
       status.syncing = false;
       onChange();

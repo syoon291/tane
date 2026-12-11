@@ -130,8 +130,12 @@ export async function deleteAccount(cfg, session, fetchFn = fetch) {
 
 const SEP = "\u0000";
 const rowId = (store, key) => `${store}${SEP}${key}`;
-const EPOCH = new Date(0).toISOString();
+// An edit time as the database stores it. A time over a year ahead (a corrupt
+// record, a clock far ahead) is pulled back, so it cannot break every sync.
+const maxFuture = () => Math.floor(Date.now() / 864e5) * 864e5 + 365 * 864e5;
+const iso = (t) => new Date(Number.isFinite(t) && t > 0 ? Math.min(t, maxFuture()) : 0).toISOString();
 const ms = (v) => { const t = Date.parse(v); return Number.isNaN(t) ? 0 : t; };
+const clampAt = (v) => { const t = ms(v); return t > maxFuture() ? iso(t) : v; };
 
 // JSON with object keys sorted, so a record that round-tripped through the
 // database (which reorders keys) compares equal to the same record here.
@@ -152,7 +156,7 @@ export function storesToRows(stores, keyPaths) {
     for (const r of recs) {
       const key = JSON.stringify(r[kp]);
       const t = editedMs(r);
-      rows.set(rowId(store, key), { store, key, data: r, edited_at: t ? new Date(t).toISOString() : EPOCH, deleted: false });
+      rows.set(rowId(store, key), { store, key, data: r, edited_at: iso(t), deleted: false });
     }
   }
   for (const t of stores?.[TOMBSTONES] ?? []) {
@@ -160,7 +164,7 @@ export function storesToRows(stores, keyPaths) {
     const key = JSON.stringify(t.key);
     const id = rowId(t.store, key);
     if (rows.has(id)) continue;
-    rows.set(id, { store: t.store, key, data: t, edited_at: ms(t.at) ? new Date(ms(t.at)).toISOString() : EPOCH, deleted: true });
+    rows.set(id, { store: t.store, key, data: t, edited_at: iso(ms(t.at)), deleted: true });
   }
   return rows;
 }
@@ -182,7 +186,7 @@ export function rowsToStores(rows, keyPaths) {
     try { key = JSON.parse(row.key); } catch { continue; }
     const d = row.data && typeof row.data === "object" ? row.data : {};
     const id = tombstoneId(row.store, key);
-    out[TOMBSTONES].push({ ...d, id, store: row.store, key, at: d.at || row.edited_at });
+    out[TOMBSTONES].push({ ...d, id, store: row.store, key, at: clampAt(d.at || row.edited_at) });
   }
   return out;
 }

@@ -270,3 +270,36 @@ test("tane's owner stores round-trip with a second sync sending nothing", async 
   assert.equal(again.pushed, 0);
   assert.deepEqual(again.merged.notes.map((n) => n.id), ["n1"]);
 });
+
+test("future-clock timestamps over a year ahead are clamped on row conversion and stay stable across syncs", async () => {
+  const ceiling = new Date(Math.floor(Date.now() / 864e5) * 864e5 + 365 * 864e5).toISOString();
+  const farFuture = "2099-05-01T12:34:56.000Z";
+  const nearFuture = new Date(Date.now() + 10 * 864e5).toISOString();
+  const stores = {
+    entries: [
+      { id: "far", kcal: 10, editedAt: farFuture },
+      { id: "near", kcal: 20, editedAt: nearFuture },
+    ],
+    deleted: [
+      { id: tombstoneId("entries", "gone"), store: "entries", key: "gone", at: farFuture },
+    ],
+  };
+  const rows = storesToRows(stores, KP);
+  const byKey = new Map([...rows.values()].map((r) => [r.key, r]));
+  assert.equal(byKey.get('"far"').edited_at, ceiling);
+  assert.equal(byKey.get('"near"').edited_at, nearFuture);
+  assert.equal(byKey.get('"gone"').edited_at, ceiling);
+
+  // Applying a remote bare tombstone with a far-future edited_at clamps its timestamp too.
+  const back = rowsToStores([{ store: "entries", key: '"bare"', data: null, edited_at: farFuture, deleted: true }], KP);
+  assert.equal(back.deleted[0].at, ceiling);
+
+  // Syncing a record with a far-future clock uploads the clamped edited_at once, then uploads nothing on a second sync.
+  const be = backend();
+  const local = { entries: [{ id: "far", kcal: 10, editedAt: farFuture }], weighIns: [], deleted: [] };
+  const first = await cloudSync(CFG, SESSION, local, KP, be.fetchFn);
+  assert.equal(first.pushed, 1);
+  assert.equal(be.rows.get('entries|"far"').edited_at, ceiling);
+  const again = await cloudSync(CFG, SESSION, first.merged, KP, be.fetchFn);
+  assert.equal(again.pushed, 0);
+});

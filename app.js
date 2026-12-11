@@ -89,8 +89,9 @@ async function loadFromRepo(token, gen) {
   await put("library", record);
   state.record = record;
   state.lastError = "";
-  if (!state.demo) state.index = buildIndex(parsed.library);
-  return parsed.library;
+  const index = buildIndex(parsed.library);
+  if (!state.demo) state.index = index;
+  return index;
 }
 
 // link/unlink bump `generation`; a reload started before then drops its result.
@@ -104,9 +105,9 @@ async function doReload(gen) {
   try {
     const token = await getDevice(TOKEN);
     if (!token) return { ok: false, message: "This device is not linked to tane-data." };
-    const lib = await loadFromRepo(token, gen);
-    if (!lib) return STALE;
-    const n = buildIndex(lib).totals.ideas;
+    const index = await loadFromRepo(token, gen);
+    if (!index) return STALE;
+    const n = index.totals.ideas;
     const message = `Library loaded: ${plural(n, "idea")}.`;
     announce(message);
     return { ok: true, message };
@@ -217,6 +218,8 @@ function notesLine() {
 }
 
 function render() {
+  clearTimeout(searchTimer);
+  searchTimer = null;
   $("#demo-bar").hidden = !state.demo;
   // A re-render (a background reload or sync) keeps focus on the same link,
   // button or search box.
@@ -682,7 +685,10 @@ view.addEventListener("change", (e) => {
   }
 });
 // Search what you wrote: only the results redraw, so the box keeps focus.
+// Debounced so fast typing does not rebuild the list on every keystroke.
 // A screen reader hears how many match once typing pauses, not the whole list.
+const SEARCH_DEBOUNCE_MS = 120;
+let searchTimer = null;
 let searchSay = null;
 function sayMatches(out, query, items) {
   clearTimeout(searchSay);
@@ -693,32 +699,39 @@ function sayMatches(out, query, items) {
     announce(n ? `${n} ${n === 1 ? "match" : "matches"}.` : "No matches.");
   }, 700);
 }
+function scheduleSearch(draw) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { searchTimer = null; draw(); }, SEARCH_DEBOUNCE_MS);
+}
 view.addEventListener("input", (e) => {
   if (e.target.id === "verses-q") {
     state.verses.query = e.target.value;
-    const out = $("#verses-results");
-    if (out) {
+    scheduleSearch(() => {
+      const out = $("#verses-results");
+      if (!out) return;
       out.innerHTML = versesResults(state.index, mineApi(), state.verses.filter, state.verses.query);
       sayMatches(out, state.verses.query, ".verse-rows > li");
-    }
+    });
     return;
   }
   if (e.target.id !== "mine-q") return;
   state.mineQuery = e.target.value;
-  const out = $("#mine-results");
-  if (out) {
+  scheduleSearch(() => {
+    const out = $("#mine-results");
+    if (!out) return;
     out.innerHTML = mineResults(state.index, mineApi(), state.mineQuery, state.mineFilter);
     sayMatches(out, state.mineQuery, ".mine-list > li");
-  }
+  });
 });
 $("#data-btn").addEventListener("click", () => openDataSheet());
 $("#note-btn").addEventListener("click", quickNote);
 // Leaving the app (switching away on the phone): keep the scroll position and
-// send what is not synced yet.
+// send what is not synced yet. Silent so iOS aborting a mid-flight background
+// fetch never persists a false notesSyncError banner.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden") return;
   saveScroll(storage, scrollKey(location.hash), window.scrollY);
-  if (mine.status.pending && mine.status.linked && navigator.onLine !== false) mine.sync();
+  if (mine.status.pending && mine.status.linked && navigator.onLine !== false) mine.sync({ silent: true });
 });
 // Back online: send what waited for the connection.
 window.addEventListener("online", () => { if (mine.status.pending && mine.status.linked) mine.sync(); });
@@ -757,11 +770,14 @@ async function boot() {
   render();
   trackOpen(parseHash(location.hash));
   if (!state.demo && state.linked && reloadDue(state.record?.loadedAt) && navigator.onLine !== false) app.reload();
-  if (!state.failed) mine.autoSync();
-  // The account: the email link's sign-in, else the once-a-day sync. Never in the demo.
-  if (!state.failed && !state.demo) {
-    if (signInHash) acceptSignInLink(signInHash).then((shown) => { if (shown) openDataSheet(false, { section: "account", keepNote: true }); }, (e) => console.warn("tane: sign-in link failed", e));
-    else accountAutoSync();
+  if (!state.failed) {
+    // Serialize startup syncs so mine.autoSync() and accountAutoSync() never race into db.applyChanges().
+    const notesSync = mine.autoSync().catch(() => {});
+    // The account: the email link's sign-in, else the once-a-day sync. Never in the demo.
+    if (!state.demo) {
+      if (signInHash) acceptSignInLink(signInHash).then((shown) => { if (shown) openDataSheet(false, { section: "account", keepNote: true }); }, (e) => console.warn("tane: sign-in link failed", e));
+      else notesSync.then(() => accountAutoSync());
+    }
   }
 }
 
