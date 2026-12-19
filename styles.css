@@ -70,9 +70,10 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(60px + env(safe-area-inset-top)); -webkit-text-size-adjust: 100%; }
+html { scroll-padding-top: calc(60px + env(safe-area-inset-top)); -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font: 17px/1.47 var(--sans);
@@ -418,7 +419,7 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
   font: 600 17px/1.2 var(--sans); text-decoration: none;
 }
 .btn.ghost { background: var(--surface-2); color: var(--accent); }
-.btn:disabled { opacity: .6; }
+.btn:disabled { background: var(--surface-2); color: var(--muted); opacity: .6; cursor: not-allowed; }
 .btn:active, .icon-btn:active { opacity: .7; }
 .btn + .btn { margin-top: 10px; }
 .link-btn { display: block; min-height: 44px; margin: 8px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--contradicts); font-weight: 600; }
@@ -675,7 +676,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .also-label { font-weight: 600; margin-right: 4px; }
 .verse-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .verse-btn { padding: 6px 12px; font-size: 14px; }
-.verse-btn:disabled { opacity: .5; }
+.verse-btn:disabled { background: var(--surface-2); color: var(--muted); opacity: .5; cursor: not-allowed; }
 .verse-aside { margin-top: 12px; }
 .verse-aside summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 600; cursor: pointer; }
 .verse-aside .verse-card { opacity: .85; }
