@@ -405,14 +405,23 @@ function navigated(e) {
   if (e?.oldURL != null) saveScroll(storage, scrollKey(new URL(e.oldURL).hash), window.scrollY);
   // Leaving the review ends it; the next one starts fresh.
   if (location.hash !== "#verses/review") state.verses.session = null;
-  render();
-  const route = parseHash(location.hash);
-  trackOpen(route);
-  if (!reduceMotion()) view.querySelector(".map")?.classList.add("map-in");
-  const resume = resumeHref && resumeHref === location.hash ? scrollOf(storage, scrollKey(location.hash)) : 0;
-  resumeHref = null;
-  window.scrollTo(0, resume);
-  view.querySelector("[data-focus]")?.focus({ preventScroll: true });
+  const commit = () => {
+    render();
+    const route = parseHash(location.hash);
+    trackOpen(route);
+    if (!reduceMotion()) view.querySelector(".map")?.classList.add("map-in");
+    const resume = resumeHref && resumeHref === location.hash ? scrollOf(storage, scrollKey(location.hash)) : 0;
+    resumeHref = null;
+    window.scrollTo(0, resume);
+    view.querySelector("[data-focus]")?.focus({ preventScroll: true });
+  };
+  if (typeof document.startViewTransition === "function" && !reduceMotion()) {
+    const vt = document.startViewTransition(commit);
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+  } else {
+    commit();
+  }
 }
 
 // Covered and priority, set on a page or in My queue.
