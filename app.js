@@ -10,7 +10,7 @@ import { $, esc, when, announce, downloadFile, keepOpenerFocus } from "./ui.js";
 import { get, put, getDevice, setDevice, delDevice } from "./db.js";
 import { parseLibrary, buildIndex, plural } from "./library.js";
 import { parseHash } from "./router.js";
-import { renderExplore } from "./explore-view.js";
+import { renderExplore, sourceResults } from "./explore-view.js";
 import { REPO, LIBRARY_PATH, fetchLibrary, checkAccess, reloadDue, SyncError } from "./sync.js";
 import { initDataSheet, openDataSheet, TOKEN_STEPS } from "./data-view.js";
 import { renderMine, mineResults } from "./mine-view.js";
@@ -43,7 +43,7 @@ const TOKEN = "githubToken";
 
 // demo: the demo library is showing (never written to the store).
 // record: the cached library record from tane-data ({ id, data, loadedAt, source }).
-const state = { demo: false, linked: false, record: null, index: null, lastError: "", loading: false, failed: "", mineQuery: "", mineFilter: "all" };
+const state = { demo: false, linked: false, record: null, index: null, lastError: "", loading: false, failed: "", sourceQuery: "", mineQuery: "", mineFilter: "all" };
 // The owner's notes and own ideas (memory only in the demo). Set in boot().
 let mine = createMine({ demo: true });
 // The Explore map: Map or List (remembered on this device), and its filters
@@ -225,7 +225,7 @@ function render() {
   // button or search box.
   const a = document.activeElement;
   const keep = a && view.contains(a) ? (a.id ? `#${CSS.escape(a.id)}` : a.getAttribute("href") ? `[href="${CSS.escape(a.getAttribute("href"))}"]` : a.dataset.act ? `[data-act="${CSS.escape(a.dataset.act)}"]${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ""}` : a.hasAttribute("data-focus") ? "[data-focus]" : null) : null;
-  const caret = a?.id === "mine-q" || a?.id === "verses-q" ? a.selectionStart : null;
+  const caret = a?.id === "mine-q" || a?.id === "verses-q" || a?.id === "source-q" ? a.selectionStart : null;
   // An opened "Claude's take" stays open through a re-render of the same page.
   const opened = new Set([...view.querySelectorAll("details[data-keep-open][open]")].map((d) => d.dataset.keepOpen));
   const route = parseHash(location.hash);
@@ -242,7 +242,7 @@ function render() {
     const t = todayDay();
     view.innerHTML = todayPage(state.index, api, t.day, api.days, t.key);
   } else {
-    view.innerHTML = renderExplore(route, state.index, sourceLine(), api, state.map);
+    view.innerHTML = renderExplore(route, state.index, sourceLine(), api, state.map, state.sourceQuery);
   }
   for (const d of view.querySelectorAll("details[data-keep-open]")) if (opened.has(d.dataset.keepOpen)) d.open = true;
   $('.tabs a[data-tab="verses"]').hidden = !state.versesOn;
@@ -635,6 +635,13 @@ view.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const act = el.dataset.act;
+  if (act === "source-clear") {
+    const input = $("#source-q");
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+    return;
+  }
   if (act === "link") openDataSheet(true);
   if (act === "account-open") openDataSheet(false, { section: "account" });
   if (act === "reload") { el.disabled = true; app.reload(); }
@@ -713,6 +720,17 @@ function scheduleSearch(draw) {
   searchTimer = setTimeout(() => { searchTimer = null; draw(); }, SEARCH_DEBOUNCE_MS);
 }
 view.addEventListener("input", (e) => {
+  if (e.target.id === "source-q") {
+    state.sourceQuery = e.target.value;
+    scheduleSearch(() => {
+      const out = $("#source-results");
+      if (!out) return;
+      out.innerHTML = sourceResults(state.index, state.sourceQuery);
+      $("#source-browse").hidden = !!state.sourceQuery.trim();
+      sayMatches(out, state.sourceQuery, "li");
+    });
+    return;
+  }
   if (e.target.id === "verses-q") {
     state.verses.query = e.target.value;
     scheduleSearch(() => {

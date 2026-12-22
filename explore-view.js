@@ -69,9 +69,48 @@ export function claudeTake(ix, targetId, mine, on) {
 const heading = (text, cls = "") => `<h2 class="page-title ${cls}" tabindex="-1" data-focus>${esc(text)}</h2>`;
 const AREAS = { label: "Areas", href: hrefFor() };
 
+// Search the source voice only. Show the exact evidence behind every indirect hit.
+export function sourceResults(ix, query) {
+  const fold = text => text.normalize("NFKC").toLowerCase();
+  const needle = fold(query.trim());
+  if (!needle) return "";
+  const matches = text => text && fold(text).includes(needle);
+  const direct = [], related = [];
+  for (const idea of ix.activeIdeas()) {
+    let evidence = "";
+    if (!matches(idea.claim)) {
+      for (const video of ix.videosOf(idea.id)) {
+        const quote = video.quotes.find(q => matches(q.text));
+        const point = video.keyIdeas?.find(matches);
+        const excerpt = quote ? `“${quote.text}”`
+          : point ? `Key point: ${point}`
+          : matches(video.summary) ? `Summary: ${video.summary}` : "";
+        if (!excerpt && !matches(video.creator) && !matches(video.title)) continue;
+        evidence = [excerpt, video.title, video.creator].filter(Boolean).join(" · ");
+        break;
+      }
+      if (!evidence) continue;
+    }
+    const bucket = evidence ? related : direct;
+    bucket.push(`<li><a class="row" href="${hrefFor("idea", idea.id)}">
+      <span class="row-title">${esc(idea.claim)}</span>
+      ${evidence ? `<span class="row-sum">${esc(evidence)}</span>` : ""}
+    </a></li>`);
+  }
+  const count = direct.length + related.length;
+  const section = (label, rows) => rows.length
+    ? `<h3>${label}</h3><ul class="rows" role="list">${rows.join("")}</ul>` : "";
+  return `<div class="source-summary">
+    <span>${count ? plural(count, "idea") + " found" : "No matches"}</span>
+    <button type="button" class="link-btn" data-act="source-clear">Clear search</button>
+  </div>
+  ${count ? "" : '<p class="hint">Try a shorter phrase or a creator’s name.</p>'}
+  ${section("Matching ideas", direct)}${section("Found in videos", related)}`;
+}
+
 // map (optional): { bar, map } from renderExplore: the Map | List toggle, and
 // the map that takes the place of the list.
-export function areasPage(ix, sourceLine = "", { bar = "", map = null, mine = null, prioFirst = false } = {}) {
+export function areasPage(ix, sourceLine = "", { query = "", bar = "", map = null, mine = null, prioFirst = false } = {}) {
   const t = ix.totals;
   const items = ordered(ix.areas, mine, "area", prioFirst).map((a) => {
     const s = ix.areaStats(a.id);
@@ -85,6 +124,11 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null, mine = nu
     ${heading("Areas")}
     ${crumbs([{ label: "Areas" }])}
     <p class="sub">${plural(t.areas, "area")} · ${plural(t.themes, "theme")} · ${plural(t.ideas, "idea")} from ${plural(t.videos, "video")}</p>
+    <div class="search"><label for="source-q" class="visually-hidden">Search ideas, quotes, video titles, summaries, key points and creators</label>
+      <input id="source-q" type="search" placeholder="Idea, quote or creator" autocomplete="off" value="${esc(query)}">
+    </div>
+    <div id="source-results">${sourceResults(ix, query)}</div>
+    <div id="source-browse"${query.trim() ? " hidden" : ""}>
     ${continueSection(ix, mine)}
     ${bar}
     ${map ?? (items ? `<ul role="list" class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
@@ -93,6 +137,7 @@ export function areasPage(ix, sourceLine = "", { bar = "", map = null, mine = nu
       <span class="row-title">Where ideas pull against each other</span>
       <span class="row-meta">${plural(ix.discussions.length, "discussion")}</span>
     </a></li></ul>` : ""}
+    </div>
     ${sourceLine ? `<p class="hint source-line">${sourceLine}</p>` : ""}`;
 }
 
@@ -291,7 +336,7 @@ export function shorten(text, max = 40) {
 // app.js): { view: "map" | "list", show, folder }. With it the areas, area and
 // theme levels get the Map | List toggle, and the map in place of the list
 // when view is "map". Without it they are the plain list.
-export function renderExplore(route, ix, sourceLine, mine, mapState = null) {
+export function renderExplore(route, ix, sourceLine, mine, mapState = null, query = "") {
   const opts = (level, id, name) => {
     if (!mapState) return {};
     const view = mapState.view === "list" ? "list" : "map";
@@ -303,5 +348,5 @@ export function renderExplore(route, ix, sourceLine, mine, mapState = null) {
   if (route.level === "idea") return ideaPage(ix, route.id, mine);
   if (route.level === "discussions") return discussionsPage(ix);
   if (route.level === "discussion") return discussionPage(ix, route.id, mine);
-  return areasPage(ix, sourceLine, { ...opts("areas", null, "areas"), mine });
+  return areasPage(ix, sourceLine, { ...opts("areas", null, "areas"), mine, query });
 }

@@ -10,3 +10,4 @@ Start at `docs/architecture.md` - it indexes every doc. Exact commands (unit tes
 - IndexedDB stores and backup files live on the owner's devices: a store change needs a `DB_VERSION` bump with an upgrade step in `db.js` (and the `SCHEMA` bump in `backup.js` when an owner store changes), never a rename or drop of existing data.
 - The GitHub token lives only in the separate `tane-device` database; it must never reach a backup, a synced file, a message or a URL.
 - Every new root `.js` module must be added to `sw.js` SHELL and to the Pages workflow's copy list; `npm run check` fails until it is.
+- Read docs/DESIGN.md before UI work. Keep analysis apart from source quotes and personal writing. Check demo search, drill-down and Back; never use a linked account to test the library.

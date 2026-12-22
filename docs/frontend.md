@@ -48,6 +48,10 @@ Ids are URI-encoded. Every row and breadcrumb is a real link, so browser back (a
 
 Explore opens on the **map** (`map-view.js` draws it, `map-model.js` decides what is on it); a **Map | List** toggle above the areas, area and theme levels switches to the plain list of the same level (for fast reading and screen readers). The choice is remembered on the device (`localStorage` `tane.exploreView`, read in a try, so a blocked storage just means Map). A "Priority first" chip beside the toggle (remembered in `localStorage` `tane.priorityFirst`) sorts the list with prioritized items first and, on the map, fades the nodes without a priority. The Map | List toggle is an iOS segmented control; going up a level is the navigation bar's back control.
 
+### Finding evidence
+
+Explore → Areas searches active claims and their linked video titles, creators, quotes, key points and summaries. Matches are literal (Unicode-normalized and case-insensitive). Results replace the browse view. Each idea appears once: **Matching ideas** first, then **Found in videos** with the first matching source as context. **Clear search** restores browsing and focuses the input, including after a search with no hits. Results link to ideas, not external sites. Personal writing and generated perspectives are excluded. The query lives only in app memory so browser Back restores it without putting it in a URL or sync.
+
 ### The map
 
 - Hand-written SVG, no library. Each level is one SVG (viewBox 360 wide, scaled to the screen): **Areas** as bubbles sized by idea count (square root, so area follows count); an **area** as its themes, sized the same way; a **theme** as dots for its ideas (sized by videos behind them, the claim cut to two lines under the dot). Ideas from another theme that link to one here join as faded, dashed "ghost" dots ("from another theme"). Tap an area or theme bubble and the map zooms into it (a CSS scale from the tapped point, then the next level scales in; none with reduced motion); tap an idea dot for the idea page.
@@ -86,9 +90,9 @@ Opening an item (every navigation and boot) records a visit; scroll is saved whe
 - Lists are real `ul`/`ol`, sections have headings, rows are links, actions are buttons; tap targets are at least 44px.
 - Link kinds never rely on color alone (text label and mark shape too; dash pattern on the map).
 - The map is never the only way in: List shows the same level as rows, and every map node is a labelled link.
-- `#announcer` (polite live region) speaks a finished library load or import, and how many entries match a search in Mine or Verses once typing pauses (the results themselves are not a live region, so the list is not read on each keystroke).
+- `#announcer` (polite live region) speaks a finished library load or import, and how many entries match a search in Explore, Mine or Verses once typing pauses (the results themselves are not a live region, so the list is not read on each keystroke).
 - Collapse controls are real buttons with `aria-expanded` and `aria-controls`; the collapsed content is `hidden`.
-- A background reload or sync re-renders the view and puts focus back on the same link, button (a collapse button included), the map's folder or collection select or the Mine search box (caret kept). Changing a map filter or the view is announced.
+- A background reload or sync re-renders the view and puts focus back on the same link, button (a collapse button included), the map's folder or collection select or the Explore, Mine or Verses search box (caret kept). Changing a map filter or the view is announced.
 - The note sheet is a `<dialog>` with a heading; focus goes to the text box; each link's kind select and remove button are labelled with the linked item's name.
 - When a sheet closes, focus goes back to the control that opened it, found again by its id or `data-*` when saving redrew the view (`ui.js` `keepOpenerFocus`). In the Data sheet, Reload, Sync now and Unlink leave focus on the same button (or the sheet's heading when it is gone), and the status line sticks to the top of the sheet while it scrolls, so a tap far down still shows its result.
 - Links that open a new tab say so in visually hidden text.
