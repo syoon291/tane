@@ -17,7 +17,7 @@ GitHub Pages, source GitHub Actions. The URL is in `docs/docsic.json`. The repo 
 
 ## Offline (service worker)
 
-`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. Bump `CACHE` when the shell list changes so old caches are cleared (`tane-v11` since accounts added `account.js`, `account-view.js` and `account-config.js`).
+`sw.js` precaches the shell (`SHELL`: every module, `styles.css`, the manifest, icons and `demo/library.json`) and serves same-origin GETs network first with `cache: "no-cache"`, falling back to the cache offline. GitHub API calls are never cached by it: the library's offline copy lives in IndexedDB. The source-search update refreshes the shell cache on activation. Explore searches the in-memory library index, so it needs no additional network request, persistent search index or database migration. Bump `CACHE` when changing the shell list.
 
 ## Owner steps
 

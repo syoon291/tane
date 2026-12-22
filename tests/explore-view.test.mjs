@@ -119,3 +119,39 @@ test("the large title comes first, then the breadcrumb under it", () => {
   const html = page("#explore/idea/idea-0a1b01");
   assert.ok(html.indexOf("data-focus") < html.indexOf('class="crumbs"'));
 });
+
+test("source search reveals matching evidence without mixing in personal notes", async () => {
+  const { sourceResults } = await import("../explore-view.js");
+  const index = {
+    activeIdeas: () => [{ id: "idea-01", claim: "Small habits" }],
+    videosOf: () => [{ creator: "@demo", title: "Build", quotes: [{ text: "Daily <focus>" }] }],
+  };
+  assert.equal(sourceResults(index, "  "), "");
+  assert.match(sourceResults(index, "DAILY"), /Daily &lt;focus&gt;/);
+  assert.match(sourceResults(index, "@demo"), /Small habits/);
+  assert.match(sourceResults(index, "habits"), /#explore\/idea\/idea-01/);
+  assert.match(sourceResults(index, "missing"), /No matches/);
+  assert.match(page("#explore"), /id="source-q"/);
+});
+
+test("a clue kept only in the summary or key points is still discoverable", async () => {
+  const { sourceResults } = await import("../explore-view.js");
+  const index = {
+    activeIdeas: () => [{ id: "idea-01", claim: "Prepare" }],
+    videosOf: () => [{ summary: "Try a prototype", keyIdeas: ["Consider friction"], quotes: [] }],
+  };
+  assert.match(sourceResults(index, "prototype"), /Summary: Try a prototype/);
+  assert.match(sourceResults(index, "friction"), /Key point: Consider friction/);
+});
+
+test("source search places claim matches before supporting videos and offers recovery", async () => {
+  const { sourceResults, areasPage } = await import("../explore-view.js");
+  const index = {
+    activeIdeas: () => [{ id: "idea-01", claim: "Indirect" }, { id: "idea-02", claim: "Try small steps" }],
+    videosOf: () => [{ title: "Small changes", quotes: [] }],
+  };
+  const output = sourceResults(index, "small");
+  assert.match(output, /Matching ideas[\s\S]*Try small steps[\s\S]*Found in videos[\s\S]*Indirect/);
+  assert.match(sourceResults(index, "absent"), /data-act="source-clear"/);
+  assert.match(areasPage(ix, "", { query: "absent" }), /id="source-browse" hidden/);
+});

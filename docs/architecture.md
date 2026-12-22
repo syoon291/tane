@@ -43,7 +43,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 
 - [local-dev.md](local-dev.md) - running and testing locally
 - [deployment.md](deployment.md) - GitHub Pages, CI, the service worker
-- [frontend.md](frontend.md) - shell, routing, Explore screens, accessibility
+- [frontend.md](frontend.md) - shell, routing, Explore screens and source search, accessibility
 - [library.md](library.md) - the library file format and the index
 - [notes.md](notes.md) - notes, own ideas, the "+" sheet, the Mine tab, the export
 - [today.md](today.md) - Today: the daily idea, its rotation and the day record
@@ -56,3 +56,6 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 - [sync.md](sync.md) - linking to tane-data, errors, CSP
 - [accounts.md](accounts.md) - accounts: sign-in by email code, the account sync, erase and delete
 - [design-system.md](design-system.md) - tokens, type, components, icon
+- [DESIGN.md](DESIGN.md) - phone layout and three-voice presentation rules
+- [docsic.json](docsic.json) and [gate.json](gate.json) - release metadata and documentation gate settings
+- [worklog/](worklog/) - release entries by PR

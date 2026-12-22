@@ -32,6 +32,7 @@ Large title 34 bold (`h2.page-title`; an idea's claim 26 serif), title 22, headl
 ## Components
 
 - Navigation bar (`.top`, `.nav-back`, `.nav-title`, `.brand`): the page background with no hairline at the top; `.scrolled` gives it the translucent `--bar` material (saturate + blur), a hairline and the compact title. The back control is a chevron and the parent's name in the tint; the Data button is a plain tinted glyph.
+- Source search (`.source-summary`): the muted result count and **Clear search** share a row. Clear uses the source `--accent`, not the personal-note tint. Separate headings distinguish claims from evidence found only in videos.
 - Inset grouped lists (`.rows`, `.row`): one `--surface` card with 10px corners on the grouped background; rows have no borders of their own, hairline separators inset 16px from the left, a trailing chevron (`--chevron`), 44px minimum height, `--pressed` while pressed. Section headers (`h3`) are footnote, uppercase, `--muted`, inset 16px like the rows.
 - Collapsible entries (`.fold-head`, `.fold-title`, `.fold-sum`, `.fold-chev`, `.fold-body`, `.fold-all`): a full-width head button with a `--mine` disclosure chevron (down open, right collapsed); collapsed, `.fold-sum` shows the first line, ellipsized.
 

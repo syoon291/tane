@@ -314,6 +314,8 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 .prompts .note-on { font-family: var(--sans); }
 .count { display: inline-block; margin-left: 4px; color: var(--muted); font-weight: 600; }
 .search input, .link-search input { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.source-summary { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 15px; }
+.source-summary .link-btn { margin: 0; color: var(--accent); }
 .sync-line { margin-top: 20px; }
 .sync-line .bad { color: var(--contradicts); }
 .sync-line .link-btn { display: inline; min-height: 0; margin: 0; padding: 12px 4px; color: var(--mine); }
