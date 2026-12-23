@@ -41,9 +41,9 @@ An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatab
 ## The screen (`today-view.js`)
 
 - The date (eyebrow), the large title "Today".
-- The idea card (source style): the reason as a word chip ("Priority 1", "Go deeper · you wrote about this 4 weeks ago", "Not touched yet · from <area>", "From your library"), area › theme, the claim (a link to the idea page) with its marks, and one quote with its creator, video and "Open in TikTok"; an idea with no quote shows Claude's take in the `--claude` style instead. Quote and question are chosen per day (a hash of the day and the idea), so they stay put all day.
+- The idea card (source style): the reason as a word chip ("Priority 1", "Go deeper · you wrote about this 4 weeks ago", "Not touched yet · from <area>", "From your library"), area › theme, the claim (a link to the idea page) with its marks, and one quote with its creator, video and "Open in TikTok"; an idea with no quote shows Claude's take in the `--claude` style instead. The footer pairs the video count with "Open the idea". Quote and question are chosen per day (a hash of the day and the idea), so they stay put all day.
 - On a go-deeper day, "What you wrote before": the latest earlier note, in the `--mine` style.
-- The question (the idea's own prompt, else Claude's question), then the day's answers ("You wrote about this today", the notes themselves), and the buttons: Write about it (Write more once answered; opens the note sheet linked to the idea and the question), Another idea, Open the idea.
+- The question (the idea's own prompt, else Claude's question), then the day's answers ("You wrote about this today", the notes themselves), and the buttons: Write about it (Write more once answered; opens the note sheet linked to the idea and the question), Another idea.
 - Earlier days: the last six days, each with "You wrote about it" when it was answered that day.
 - The "+" button on Today links the note to the day's idea.
 - On the day's idea card, when the idea has an ambiance (its own, its theme's or its area's): "Play ambiance", which plays it in the player dock ([music.md](music.md)).

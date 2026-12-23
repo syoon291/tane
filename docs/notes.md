@@ -26,7 +26,7 @@ A link whose target is gone (a video dropped by a re-export, an own idea deleted
 
 ## The "+" quick note (`note-sheet.js`)
 
-The round `--mine` "+" button (fixed above the tab bar, every screen) opens the note sheet linked to what is on screen (`contextFor`): an area, theme or idea page links to it (`about`); an own idea's page links to it (`builds on`); Today links to the day's idea (`about`, context screen `today`); Areas and Mine start free-standing. Idea pages also have "+ Note" on each video and quote and "Write" beside each question (that note keeps `promptId` and shows the question).
+The round `--mine` "+" button (fixed beside the tab bar, every screen) opens the note sheet linked to what is on screen (`contextFor`): an area, theme or idea page links to it (`about`); an own idea's page links to it (`builds on`); Today links to the day's idea (`about`, context screen `today`); Areas and Mine start free-standing. Idea pages also have "+ Note" on each video and quote and "Write" beside each question (that note keeps `promptId` and shows the question).
 
 In the sheet: the text, the links (each with a kind select and a remove button; none left = a free-standing thought), "+ Add a link" (search over areas, themes, active ideas and own ideas: `linkTargets`), Save, "Make this an idea" (saves the note and an own idea with its words and links, then opens the idea), and Delete (with `confirm()`). Closing with unsaved text asks first. One tap saves once.
 
@@ -36,7 +36,7 @@ In the sheet: the text, the links (each with a kind select and a remove button; 
 
 ## Mine tab (`mine-view.js`)
 
-- The "My queue" section sits at the top, then "Collections" ([collections.md](collections.md)) and "Music" (each item with an ambiance or songs, only when any; [music.md](music.md#screens-music-viewjs-music-sheetjs-html-strings)), above "Your ideas" ([progress.md](progress.md#screens-progress-viewjs-html-strings)).
+- When there is writing, "Organize ↓" focuses the first tool below it: "My queue" ([progress.md](progress.md#screens-progress-viewjs-html-strings)), then "Collections" ([collections.md](collections.md)) and "Music" (each item with an ambiance or songs, only when any; [music.md](music.md#screens-music-viewjs-music-sheetjs-html-strings)).
 - `#mine`: "Your ideas" then "Notes", newest first, each with "You · <date>", its text and its links (tap to jump to the source idea); filters Everything / Replies to Claude (`aria-pressed` chips; replies are notes and own ideas with a take link); search over the owner's words and the names of what they link to (`searchMine`; only the results redraw so the box keeps focus); the sync line; Export.
 - Collapsing: every note and own idea card (in Mine, in "Your notes", on an own idea's page) has a head button (`aria-expanded`, `aria-controls`) that collapses it to its "You · <date>" line and the first line of its words (`firstLine`, ellipsized), and expands it again. Mine also has Collapse all / Expand all (the entries shown). Entries start expanded.
 - An own idea's page shows its source note once, under "From your note", even when that note also links to the idea; "Building on it" leaves it out (two copies would share one `fold-<id>`).

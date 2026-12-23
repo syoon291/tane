@@ -130,15 +130,19 @@ export function minePage(ix, mine, { query = "", syncLine = "", filter = "all" }
   const total = mine.ideas.length + mine.notes.length;
   const filters = total ? `<div class="filters" role="group" aria-label="Show">${Object.entries(FILTERS).map(([k, label]) => `<button class="chip${k === "replies" ? " chip-claude" : ""}" type="button" data-act="mine-filter" data-id="${k}" aria-pressed="${k === filter}">${esc(label)}</button>`).join("")}</div>` : "";
   return `
-    ${heading("Mine")}
-    <p class="sub">Your own notes and ideas, newest first, kept apart from what the videos say.${total ? ` ${esc(plural(mine.ideas.length, "idea"))} · ${esc(plural(mine.notes.length, "note"))}.` : ""}</p>
-    ${queueSection(ix, mine)}
-    ${collectionsSection(ix, mine)}
-    ${mineMusicSection(ix, mine)}
+    <div class="notebook-heading">${heading("Mine")}
+      ${total && mine.marks ? `<button type="button" class="link-btn" data-act="organize" aria-controls="mine-tools">Organize ↓</button>` : ""}
+    </div>
+    <p class="sub notebook-line">${total ? `${esc(plural(mine.ideas.length, "idea"))} · ${esc(plural(mine.notes.length, "note"))} · Newest first` : "Your notes and ideas"}</p>
     ${total ? `<div class="search"><label for="mine-q" class="visually-hidden">Search what you wrote</label><input id="mine-q" type="search" placeholder="Search what you wrote" value="${esc(query)}" autocomplete="off"></div>` : ""}
     ${filters}
     ${total ? `<div class="fold-all"><button class="link-btn" type="button" data-act="fold-all" data-id="collapse">Collapse all</button><button class="link-btn" type="button" data-act="fold-all" data-id="expand">Expand all</button></div>` : ""}
     <div id="mine-results">${mineResults(ix, mine, query, filter)}</div>
+    <div id="mine-tools">
+      ${queueSection(ix, mine)}
+      ${collectionsSection(ix, mine)}
+      ${mineMusicSection(ix, mine)}
+    </div>
     ${syncLine ? `<p class="hint sync-line">${syncLine}</p>` : ""}
     <section class="block export" aria-labelledby="export-h">
       <h3 id="export-h">Export</h3>

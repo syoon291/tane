@@ -22,8 +22,8 @@ Wave 2: the owner marks what they have covered and what to read next, and the ap
 
 - Marks bar on area, theme and idea pages: a "Mark covered" button that becomes a "Covered" pill (`aria-pressed`), and a Priority control (None / 1 / 2 / 3, a segmented control). Both are plain actions handled by `app.js`.
 - Row marks on lists and the map's list view: P1-P3, Covered, and (ideas only) Visited. Every mark is a word, never colour alone.
-- Areas top: a Continue card (the last item opened, a link that restores its scroll position) and a folded "Recent and most visited". The fold key `jump-back-open` in `tane.folds` means opened (the default is folded; see [notes.md](notes.md#collapsed-state-collapsejs)).
-- Mine top: "My queue", the priority groups with a check button per row (covered) and Remove for a missing item. Fold key `queue`.
+- Areas, below search: a Continue card (the last item opened, a link that restores its scroll position) and a folded "Recent and most visited". The fold key `jump-back-open` in `tane.folds` means opened (the default is folded; see [notes.md](notes.md#collapsed-state-collapsejs)).
+- Mine, below the writing: "My queue", the priority groups with a check button per row (covered) and Remove for a missing item. Fold key `queue`.
 - Priority first: a chip beside Map | List ([frontend.md](frontend.md#explore)), remembered in `localStorage` `tane.priorityFirst`.
 
 ## When things are written

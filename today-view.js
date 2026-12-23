@@ -85,7 +85,7 @@ function earlierDays(ix, mine, days, key, max = 6) {
 // day: today's record ({ ideaId, reason, shown }) or null; days: every day record;
 // key: today's day key; mine: the owner's content (app.js mineApi).
 export function todayPage(ix, mine, day, days, key) {
-  const top = `<p class="eyebrow">${esc(longDay(key))}</p>${heading("Today")}`;
+  const top = `<div class="day-heading">${heading("Today")}<p class="eyebrow">${esc(longDay(key))}</p></div>`;
   const c = day ? dayContent(ix, day.ideaId, key) : null;
   if (!c) {
     return `${top}
@@ -108,7 +108,10 @@ export function todayPage(ix, mine, day, days, key) {
       ${where ? `<p class="row-meta">${esc(where)}</p>` : ""}
       <h3 class="claim today-claim" id="today-claim"><a href="${hrefFor("idea", i.id)}">${esc(i.claim)}</a>${rowMarks(mine, "idea", i.id)}</h3>
       ${quoteBlock(c)}
-      <p class="row-meta">from ${plural(c.videoCount, "video")}</p>
+      <div class="reading-footer">
+        <span class="row-meta">${plural(c.videoCount, "video")}</span>
+        <a class="today-open" href="${hrefFor("idea", i.id)}">Open the idea <span aria-hidden="true">→</span></a>
+      </div>
       ${todayAmbiance(ix, mine, i.id)}
     </article>
     ${before ? `<section class="block mine-section today-before" aria-labelledby="before-h">
@@ -122,7 +125,6 @@ export function todayPage(ix, mine, day, days, key) {
       <div class="btn-row">
         ${write}
         <button class="btn ghost" type="button" data-act="today-another">Another idea</button>
-        <a class="btn ghost" href="${hrefFor("idea", i.id)}">Open the idea</a>
       </div>
     </section>
     ${versesDue(mine)}

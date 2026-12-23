@@ -122,3 +122,11 @@ test("the List toggle shows the plain list of the same level, and an empty filte
   assert.match(empty, /Nothing here matches these filters/);
   assert.match(empty, /data-act="map-reset"/);
 });
+
+test("Explore puts the library totals before search and shows active filters even when folded", () => {
+  const home = page("#explore");
+  assert.match(home, /<dt>Ideas<\/dt><dd>15<\/dd>.*id="source-q".*<summary.*Map filters.*class="map-svg"/s);
+  assert.doesNotMatch(home, /1 active/);
+  const filtered = page("#explore", mineOf(), { view: "map", show: "untouched", folder: "" });
+  assert.match(filtered, /Map filters.*1 active.*<\/summary>/s);
+});

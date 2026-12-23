@@ -123,15 +123,20 @@ export function areasPage(ix, sourceLine = "", { query = "", bar = "", map = nul
   return `
     ${heading("Areas")}
     ${crumbs([{ label: "Areas" }])}
-    <p class="sub">${plural(t.areas, "area")} · ${plural(t.themes, "theme")} · ${plural(t.ideas, "idea")} from ${plural(t.videos, "video")}</p>
+    <dl class="library-totals" aria-label="Library totals">
+      <div><dt>Areas</dt><dd>${t.areas}</dd></div>
+      <div><dt>Themes</dt><dd>${t.themes}</dd></div>
+      <div><dt>Ideas</dt><dd>${t.ideas}</dd></div>
+      <div><dt>Videos</dt><dd>${t.videos}</dd></div>
+    </dl>
     <div class="search"><label for="source-q" class="visually-hidden">Search ideas, quotes, video titles, summaries, key points and creators</label>
-      <input id="source-q" type="search" placeholder="Idea, quote or creator" autocomplete="off" value="${esc(query)}">
+      <input id="source-q" type="search" placeholder="Search ideas, quotes, creators" autocomplete="off" value="${esc(query)}">
     </div>
     <div id="source-results">${sourceResults(ix, query)}</div>
     <div id="source-browse"${query.trim() ? " hidden" : ""}>
     ${continueSection(ix, mine)}
     ${bar}
-    ${map ?? (items ? `<ul role="list" class="rows">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
+    ${map ?? (items ? `<ul role="list" class="rows area-index">${items}</ul>` : `<p class="card empty">This library has no areas yet.</p>`)}
     ${ix.discussions.length ? `<h3 id="discs-h">Discussions</h3><ul role="list" class="rows" aria-labelledby="discs-h"><li><a class="row claude-row" href="${hrefFor("discussions")}">
       ${claudeLabel("discussions")}
       <span class="row-title">Where ideas pull against each other</span>
