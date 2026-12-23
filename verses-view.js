@@ -98,7 +98,7 @@ function memorizeCard(mine) {
   const due = dueCards(cards);
   if (!cards.length) {
     return `<section class="card memo-card" aria-labelledby="memo-h"><h3 id="memo-h">Memorize</h3>
-      <p class="hint">Tap Memorize on a verse to learn it by heart. tane brings it back on the day you are about to forget it: tomorrow, then in 3 days, a week, two weeks, and so on.</p></section>`;
+      <p class="hint">Tap Memorize on a verse to add it to today's review.</p></section>`;
   }
   const next = [...cards].sort((a, b) => String(a.due).localeCompare(String(b.due)))[0];
   return `<section class="card memo-card" aria-labelledby="memo-h"><h3 id="memo-h">Memorize</h3>
@@ -142,11 +142,11 @@ export function versesHome(ix, mine, { filter = "shared", query = "" } = {}) {
   return `
     ${heading("Verses")}
     ${crumbs([{ label: "Verses" }])}
-    <p class="sub">Bible verses (NIV) tied to your themes and ideas.${all.length ? ` ${esc(plural(all.length, "verse"))} · ${shared} shared across themes · ${kept} yours.` : ""}</p>
+    <p class="sub">NIV${all.length ? ` · ${esc(plural(all.length, "verse"))} · ${shared} shared · ${kept} yours` : ""}</p>
     ${memorizeCard(mine)}
-    ${all.length ? `<div class="filters" role="group" aria-label="Show">${chips}</div>
+    ${all.length ? `<div class="filters verse-filters" role="group" aria-label="Show">${chips}</div>
     <div class="search"><label for="verses-q" class="visually-hidden">Search the verses</label><input id="verses-q" type="search" placeholder="Search verses, words, themes" value="${esc(query)}" autocomplete="off"></div>` : ""}
-    ${filter === "shared" && all.length ? `<p class="hint">Verses that tie two or more of your themes and ideas together: where they meet.</p>` : ""}
+    ${filter === "shared" && all.length ? `<p class="hint">Shared by two or more themes or ideas.</p>` : ""}
     <div id="verses-results">${versesResults(ix, mine, filter, query)}</div>
     ${noticeLine(ix)}`;
 }

@@ -78,3 +78,8 @@ test("an own idea's source note shows once even when it also links to the idea",
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test("Mine puts searchable writing before its organizing tools", () => {
+  const html = renderMine(parseHash("#mine"), ix, { ...mineOf(notes, ideas), marks: [] });
+  assert.match(html, /id="mine-q".*id="mine-results".*id="queue-h"/s);
+});

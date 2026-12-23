@@ -52,7 +52,13 @@ export function mapFilters(ix, { show = "all", folder = "", collection = "" } = 
   const colPick = cols.length ? `<label class="folder-pick col-pick-map"><span>Collection</span>
       <select id="map-collection"><option value="">All collections</option>${cols.map((c) => `<option value="${esc(c.id)}"${known && c.id === collection ? " selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="${NOT_COLLECTED}"${collection === NOT_COLLECTED ? " selected" : ""}>Not in a collection yet</option></select>
     </label>` : "";
-  return `<div class="map-filters" role="group" aria-label="Filter the map">${chips}${pick}${colPick}</div>`;
+  const active = [show !== "all", folder, known && collection].filter(Boolean).length;
+  return `<details class="map-options" data-keep-open="map-filters">
+    <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+      Map filters${active ? ` <strong>${active} active</strong>` : ""}
+    </summary>
+    <div class="map-filters" role="group" aria-label="Filter the map">${chips}${pick}${colPick}</div>
+  </details>`;
 }
 
 const tspans = (lines, x, y0, lh) => lines.map((l, k) => `<tspan x="${x}" y="${(y0 + k * lh).toFixed(1)}">${esc(l)}</tspan>`).join("");

@@ -184,15 +184,15 @@ function welcome() {
   }
   return `
     <h2 class="page-title" tabindex="-1" data-focus>Welcome to tane</h2>
-    <p class="sub">種, a seed. Explore the ideas from the videos you saved, from big areas down to single ideas, the videos behind them and how they connect.</p>
+    <p class="sub">Follow an idea back to the videos you saved, see how it connects to others, and write your own notes.</p>
+    <p><a class="btn" href="?demo=1#explore">Look around with demo ideas</a></p>
     <div class="card stack welcome">
       <h3>Two steps to bring in your library</h3>
       <p><b>1. Make a token</b> on GitHub that can read your private repo tane-data:</p>
       ${TOKEN_STEPS.replace("paste it here", "paste it in step 2")}
       <p><b>2. Paste it</b> in the Data sheet. It stays on this phone.</p>
       <button class="btn" type="button" data-act="link">Paste the token</button>
-    </div>
-    <p><a class="btn ghost" href="?demo=1#explore">Look around with demo ideas</a></p>`;
+    </div>`;
 }
 
 function sourceLine() {
@@ -646,6 +646,11 @@ view.addEventListener("click", (e) => {
   if (act === "account-open") openDataSheet(false, { section: "account" });
   if (act === "reload") { el.disabled = true; app.reload(); }
   if (act === "retry") location.reload();
+  if (act === "organize") {
+    const first = view.querySelector("#mine-tools button");
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: "start" });
+  }
   if (act === "note" || act === "reply") noteOn(el);
   if (act === "today-another") another();
   if (act === "fold") fold([el.dataset.id], el.getAttribute("aria-expanded") === "true");

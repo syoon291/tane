@@ -6,7 +6,7 @@ Apple HIG-native, editorial, zero-dependency phone PWA design contract (`390×84
 
 | Voice / Surface | Light | Dark | Role |
 |---|---|---|---|
-| `--bg` / `--surface` / `--surface-2` | `#f2f2f7` / `#ffffff` / `#e5e5ea` | `#000000` / `#1c1c1e` / `#2c2c2e` | True iOS `systemGroupedBackground` & OLED elevation |
+| `--bg` / `--surface` / `--surface-2` | `#f3f4ed` / `#fffef9` / `#e6eae0` | `#000000` / `#181e1a` / `#292f2b` | Sage paper and cream cards; green-black surfaces over OLED black |
 | `--accent` (Botanical Green) | `#3b6633` | `#93c486` | Navigation tint, links, primary CTAs, seed mark |
 | `--mine` (Violet) | `#7a3d8c` | `#d6a2e8` | Owner's notes, own ideas, priority/covered marks, collections, FAB |
 | `--claude` (Blue) | `#2b5397` | `#9fbcee` | Offline analyst perspectives & discussions |
@@ -23,6 +23,7 @@ Contrast floors (`npm run check`): `ink` and `muted` `>= 7:1`; colored text `>= 
 ## 3. Native iOS Chrome, Sheets & Motion
 
 - **Collapsing Large-Title Nav Bar:** Translucent `saturate(180%) blur(24px)` material with `0.5px` hairline appearing via `IntersectionObserver` when `h2.page-title` scrolls under the bar.
+- **Bottom navigation:** Keep the floating tab capsule and the violet quick-note button side by side, below the player. Use a solid fill for the current tab (green, violet for Mine).
 - **Bottom Sheets (`<dialog>`):** Modern `26px` top corner radius, top grabber pill, `@starting-style` + `transition-behavior: allow-discrete` spring slide-up/down (`--spring-sheet`), and blurred backdrop (`blur(4px)`).
 - **Spring Physics (CSS `linear()`):** `--spring-snappy` for iOS toggle switches (`51×31px`), FAB, buttons, chips, segmented controls, and toasts; full `@media (prefers-reduced-motion: reduce)` disablement.
 - **View Transitions:** `document.startViewTransition()` on hash navigation (`navigated()`), keeping `.top`, `.tabs`, and `.fab` pinned while `<main>` transitions smoothly.
