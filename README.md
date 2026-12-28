@@ -1,20 +1,21 @@
 # tane
 
-An installable phone web app for exploring the ideas pulled from your saved videos (areas, themes, ideas, and the videos behind them) and writing your own thoughts next to them. It runs in the browser, on GitHub Pages. This repo holds code and made-up demo data only: your library and notes live in a private data repo and on your phone.
+tane is an installable phone web app for revisiting ideas from saved videos. Find a quote, trace it back to the video and write down what you think. This public repo contains only code and made-up demo data.
 
 ## What it does
 
-- Explore a library of ideas from big areas down to single ideas, or on a zoomable map, with the videos, quotes, connections and journaling questions behind each.
-- Today: a daily idea that rotates, plus Continue, Recent and Most visited, and covered/priority marks.
-- Write your own notes, collections and memorized Bible verses, kept visibly apart from what came from the videos; sync and export them to a private data repo.
-- Play ambient music per area, theme or idea, from Spotify, sounds from your videos, or your own songs.
-- Show Today's quote on the iPhone home screen through a Scriptable widget.
-- Loads the library from a private GitHub repo with a device-only token, works offline from the last copy, and has a made-up demo library with no setup.
+- Search claims, quotes, creators and video details, or explore connected ideas on a zoomable map or in a list.
+- Write notes from any screen and group them with ideas, videos and quotes in collections. Mine opens on your writing, kept separate from sources and analysis.
+- Revisit a daily idea in Today, pick up where you left off and mark what to read next. Show the day's quote on your iPhone Home Screen or Lock Screen.
+- Practice Bible verses linked to themes and ideas with spaced repetition.
+- Set Spotify music for an area, theme or idea and keep listening as you browse.
+- Try the demo without setup, or link a private GitHub repository with a device-only token. Read the last saved library offline, sync your writing and export backups.
 
 ## Surfaces and stack
 
-- Web app (PWA): plain HTML, CSS and JavaScript modules, IndexedDB storage, a service worker for offline use, hosted on GitHub Pages.
-- iPhone home-screen widget: a Scriptable script (`scriptable/`) that reads a small daily-quote file tane keeps in the private data repo.
+- **Web app** — HTML, CSS and JavaScript modules on GitHub Pages, with IndexedDB and a service worker for offline use.
+- **iPhone widget** — A Scriptable script in `scriptable/` reads daily quotes from the private repository.
+- **Optional accounts** — Email-code sign-in and sync to a configured backend are [off by default](docs/accounts.md).
 
 ## Next
 

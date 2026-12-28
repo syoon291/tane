@@ -272,7 +272,7 @@ function updateNav(route) {
   if (p) {
     back.setAttribute("href", p.href);
     back.setAttribute("aria-label", `Back to ${p.label}`);
-    $("#nav-back-label").textContent = barLabel(p.label);
+    $("#nav-back-label").textContent = p.label;
   }
   const h = view.querySelector("h2[data-focus]");
   $("#nav-title").textContent = barLabel(h?.textContent ?? "", 24);

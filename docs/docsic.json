@@ -1,10 +1,14 @@
 {
-  "updated": "2026-11-21",
+  "updated": "2026-12-28",
   "stacks": [],
   "release": {
     "deploy": "push to main: the Pages GitHub Actions workflow (.github/workflows/pages.yml) runs the unit tests and the check, then publishes the app files to GitHub Pages",
     "url": "https://syoon291.github.io/tane/"
   },
   "env": {},
+  "services": {
+    "spotify": "https://open.spotify.com",
+    "scriptable": "https://scriptable.app"
+  },
   "notes": "Test commands and dev server live only in .claude/test-manifest.json; this file keeps the release facts. No env vars, no secrets, no backend."
 }

@@ -41,3 +41,34 @@ test("barLabel keeps short names and cuts long ones at a word", () => {
   assert.equal(barLabel("  spaced   out  "), "spaced out");
   assert.equal(barLabel(undefined), "");
 });
+
+test("the parent link keeps its full accessible name when the visible label switches to Back", () => {
+  assert.equal(back("#explore/idea/idea-0a1b0a").label, "Stories we tell ourselves");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const link = html.match(/<a\b[^>]*id="nav-back"[^>]*>.*?<\/a>/s)?.[0] ?? "";
+  assert.match(link, /<span\b[^>]*id="nav-back-label"/);
+  assert.match(link, /<span\b(?=[^>]*class="back-short")(?=[^>]*aria-hidden="true")[^>]*>\s*Back\s*<\/span>/);
+  assert.match(html, /id="nav-title"[^>]*aria-hidden="true"/);
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(app, /back\.setAttribute\("aria-label", `Back to \$\{\w+\.label\}`\)/);
+  assert.match(app, /\$\("#nav-back-label"\)\.textContent = \w+\.label;/);
+});
+
+test("only a compact scrolled header swaps the destination for Back and the title can wrap", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const compact = css.match(/@media\s*\(max-width:\s*600px\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1] ?? "";
+  assert.match(css, /\.nav-back \.back-short\s*\{[^}]*display:\s*none/);
+  assert.match(compact, /\.top\.scrolled \.nav-back #nav-back-label\s*\{[^}]*display:\s*none/);
+  assert.match(compact, /\.top\.scrolled \.nav-back \.back-short\s*\{[^}]*display:\s*inline/);
+  const button = css.match(/\.nav-back\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(button, /min-width:\s*44px/);
+  assert.match(button, /min-height:\s*44px/);
+  // Include both shared text rules and the title's own layout declarations.
+  const title = [...css.matchAll(/\.nav-title\b[^{]*\{([^}]+)\}/g)].map((m) => m[1]).join(" ");
+  assert.match(title, /display:\s*-webkit-box/);
+  assert.match(title, /-webkit-box-orient:\s*vertical/);
+  assert.match(title, /-webkit-line-clamp:\s*2\b/);
+  assert.match(title, /line-height:\s*20px/);
+  assert.match(title, /overflow-wrap:\s*anywhere/);
+  assert.doesNotMatch(title, /white-space:\s*nowrap/);
+});

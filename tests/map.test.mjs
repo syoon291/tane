@@ -100,7 +100,7 @@ test("the layout keeps nodes apart, inside the width, and is the same every time
 test("Explore opens on the map: bubbles are links, with the toggle, filters and key", () => {
   const html = page("#explore");
   assert.match(html, /<svg class="map-svg"[^>]*role="group" aria-label="Map of areas/);
-  assert.match(html, /<a class="node node-area" href="#explore\/area\/area-a1c3e5" data-zoom aria-label="Attention and time, 2 themes, 6 ideas"/);
+  assert.match(html, /<a class="node node-area" href="#explore\/area\/area-a1c3e5" data-zoom aria-label="Attention and time, 6 ideas, 2 themes"/);
   assert.match(html, /data-act="map-view" data-id="map" aria-pressed="true"/);
   assert.match(html, /data-act="map-show" data-id="untouched"/);
   assert.match(html, /<select id="map-folder">/);
@@ -111,6 +111,19 @@ test("Explore opens on the map: bubbles are links, with the toggle, filters and 
   assert.doesNotMatch(theme, /back-link/);
   assert.match(theme, /<a class="node node-idea" href="#explore\/idea\/idea-0a1b01"/);
   assert.match(theme, /Your notes|Claude's take/);
+});
+
+test("multiline map links keep the visible name and idea count together in reading order", () => {
+  for (const [hash, href, name, count, extra] of [
+    ["#explore", "#explore/area/area-a1c3e5", "Attention and time", "6 ideas", "2 themes"],
+    ["#explore/area/area-a1c3e5", "#explore/theme/theme-1a2b3c", "Doing less, deliberately", "4 ideas", "from 3 videos"],
+  ]) {
+    const nodes = page(hash).matchAll(/<a [^>]*data-zoom[^>]*>(.*?)<\/a>/gs);
+    const link = [...nodes].find(([html]) => html.includes(`href="${href}"`));
+    assert.ok(link, href);
+    assert.ok(link[0].includes(`aria-label="${name}, ${count}, ${extra}"`));
+    assert.equal(link[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), `${name} ${count}`);
+  }
 });
 
 test("the List toggle shows the plain list of the same level, and an empty filter offers a reset", () => {

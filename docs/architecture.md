@@ -21,7 +21,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 
 | Surface | Path | Role |
 |---------|------|------|
-| Page shell | `index.html` | The iOS-style navigation bar (brand or back control, compact title, Data button), the demo bar, `<main id="view">`, the tab bar (Today, Explore, Verses, Mine), the "+" button, the note sheet `<dialog>`, a toast, the polite live region `#announcer`, the Data sheet, note, collect, verse and music `<dialog>`s, the player dock (`#player`, outside `#view`), PWA meta tags, the Content Security Policy meta (see [sync.md](sync.md#content-security-policy)) |
+| Page shell | `index.html` | The [navigation bar](frontend.md#shell) (brand or parent link, compact title, Data button), the demo bar, `<main id="view">`, the tab bar (Today, Explore, Verses, Mine), the "+" button, the note sheet `<dialog>`, a toast, the polite live region `#announcer`, the Data sheet, note, collect, verse and music `<dialog>`s, the player dock (`#player`, outside `#view`), PWA meta tags, the Content Security Policy meta (see [sync.md](sync.md#content-security-policy)) |
 | App logic | `app.js`, `router.js`, `ui.js`, `nav.js` | Boot, library choice (demo or cached), hash routing, rendering, focus on navigation, the navigation bar's back control (`nav.js`: each screen's parent). See [frontend.md](frontend.md) |
 | Notes and Mine | `notes.js`, `mine-view.js`, `mine-store.js`, `note-sheet.js`, `export.js`, `collapse.js` | The owner's notes and own ideas: the "+" note sheet, the Mine tab, the export, the owner's store, collapsed entries remembered on the device. See [notes.md](notes.md) |
 | Today | `today.js`, `today-view.js` | The day's idea: the rotation (priority 1, untouched ideas by area, "go deeper"), the saved day record, the Today screen. See [today.md](today.md) |
@@ -35,7 +35,7 @@ Built so far: the app shell, the store, linking to tane-data and loading the lib
 | Link to tane-data | `sync.js`, `merge.js`, `data-view.js` | GitHub Contents API (pure, mocked in tests): library reads, the notes' merging sync; the Data sheet (token, Reload, Unlink, notes sync, backup). See [sync.md](sync.md) |
 | Accounts | `account.js`, `account-view.js`, `account-config.js` | Sign-in by emailed code and the account sync of the owner's stores to the backend (pure calls, mocked in tests); the Account section of the Data sheet. Off while the config is empty. See [accounts.md](accounts.md) |
 | Store and backup | `db.js`, `backup.js` | IndexedDB `tane` (meta, library, notes, myIdeas, days, marks, visits, collections, collectionItems, myVerses, verseTies, verseCards, ambiances, songs, deleted) and the device-only `tane-device` (token); backup build/parse. See [data-flow.md](data-flow.md) |
-| Offline | `sw.js` | Service worker: precache the shell, network first. See [deployment.md](deployment.md) |
+| Offline | `sw.js` | The worker serves in-scope GETs network first and falls back to Tane's current shell cache. See [deployment.md](deployment.md#offline-service-worker) |
 | Look | `styles.css`, `icons/` | Design tokens (light and dark), components, the seed icon. See [design-system.md](design-system.md) |
 | Tooling | `scripts/`, `tests/`, `.github/workflows/pages.yml` | The fast check, contrast floors, icon generator; unit tests; CI and Pages deploy. See [local-dev.md](local-dev.md) |
 

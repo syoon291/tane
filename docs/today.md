@@ -31,7 +31,7 @@ An idea shown in the last 14 days waits in steps 2 and 3. Themes in the `relatab
 
 ## Planned days (the widget)
 
-`planAhead` (run by each notes sync, [widget.md](widget.md)) saves the next `PLAN_DAYS` (7) days ahead, today included, as `days` records with `planned: true` and `shown: [ideaId]`, so the home screen widget can show the day's quote before tane is opened.
+`planAhead` (run by each notes sync, [widget.md](widget.md)) saves the [next seven days](../today.js#L195), today included, as `days` records with `planned: true` and `shown: [ideaId]`, so the home screen widget can show the day's quote before tane is opened.
 
 - Today's day: a valid saved day stays (it may have been shown); none yet is planned now. Later days that are planned are planned again on every sync (only the ones that changed are saved), each counting the days before it as shown, so new marks and notes reach the plan. A day that is not planned is never replanned.
 - When Today opens on a planned day it shows that idea and saves the day without `planned` (quietly), so it counts as shown from then on.

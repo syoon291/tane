@@ -17,8 +17,8 @@ There is no Spotify account link and no Spotify Web API: its recommendations are
 
 ## Links (`music.js`, pure)
 
-- `parseSpotify(input)`: `https://open.spotify.com/[intl-xx/]{track|album|playlist|artist|episode|show}/<22-char id>[?si=…]` (with or without `https://`, `www.`, `embed/`, spaces around it) and `spotify:<kind>:<id>` read as `{ kind, id }`; anything else is `{ error }` with a reason fit to show. Short links (`spotify.link/…`, `spoti.fi/…`) are refused (they redirect, which tane cannot follow offline): the reason tells the owner to use Share › Copy link and paste the full link.
-- `embedUrl` (`https://open.spotify.com/embed/<kind>/<id>`), `openUrl` (`https://open.spotify.com/<kind>/<id>`), `searchUrl(track, artist)` (`https://open.spotify.com/search/<encoded "track artist">`), and `readsAs` for the sheet's live line ("Reads as a Spotify playlist").
+- `parseSpotify(input)`: `open.spotify.com/[intl-xx/][embed/]{track|album|playlist|artist|episode|show}/<22-char id>[?si=…]` (with or without `https://`, `www.`, `embed/`, spaces around it) and `spotify:<kind>:<id>` read as `{ kind, id }`; anything else is `{ error }` with a reason fit to show. Short links (`spotify.link/…`, `spoti.fi/…`) are refused (they redirect, which tane cannot follow offline): the reason tells the owner to use Share › Copy link and paste the full link.
+- On [Spotify’s HTTPS origin](docsic.json), the URL helpers are `embedUrl` (`/embed/<kind>/<id>`), `openUrl` (`/<kind>/<id>`), `searchUrl(track, artist)` (`/search/<encoded "track artist">`), and `readsAs` for the sheet's live line ("Reads as a Spotify playlist").
 
 ## Records (owner stores, DB v6)
 
@@ -46,7 +46,7 @@ There is no Spotify account link and no Spotify Web API: its recommendations are
 
 ## The player (`player.js`)
 
-The dock (`#player` in `index.html`, outside `<main id="view">`) sits just above the tab bar, hidden until the owner taps a Play. Play makes the one Spotify embed `<iframe>` (80px high, `loading="lazy"`, `allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"`, title "Spotify player: <label>") and shows a label ("Ambiance · <name>" or "Song · <name>") and Close player. It survives every render and hash change; playing something else replaces the `src`. Close removes the iframe, so the music stops and nothing stays connected to Spotify. While it shows, `body.has-player` pads `main` and moves the toast up by the dock's height. Nothing loads from Spotify until a Play is tapped; the CSP allows frames from `https://open.spotify.com` only ([sync.md](sync.md#content-security-policy)).
+The dock (`#player` in `index.html`, outside `<main id="view">`) sits just above the tab bar, hidden until the owner taps a Play. Play makes the one Spotify embed `<iframe>` (80px high, `loading="lazy"`, `allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"`, title "Spotify player: <label>") and shows a label ("Ambiance · <name>" or "Song · <name>") and Close player. It survives every render and hash change; playing something else replaces the `src`. Close removes the iframe, so the music stops and nothing stays connected to Spotify. While it shows, `body.has-player` pads `main` and moves the toast up by the dock's height. Nothing loads from Spotify until a Play is tapped; the CSP allows frames only from Spotify’s HTTPS origin (`open.spotify.com`) ([sync.md](sync.md#content-security-policy)).
 
 ## Export
 

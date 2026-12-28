@@ -61,7 +61,7 @@ export function mapFilters(ix, { show = "all", folder = "", collection = "" } = 
   </details>`;
 }
 
-const tspans = (lines, x, y0, lh) => lines.map((l, k) => `<tspan x="${x}" y="${(y0 + k * lh).toFixed(1)}">${esc(l)}</tspan>`).join("");
+const tspans = (lines, x, y0, lh) => lines.map((l, k) => `<tspan x="${x}" y="${(y0 + k * lh).toFixed(1)}">${esc(l)}</tspan>`).join(" ");
 
 function nodeSvg(node, p, mine, dimOthers) {
   const { x, y } = p;
@@ -69,7 +69,7 @@ function nodeSvg(node, p, mine, dimOthers) {
   const m = mine?.mark && ["area", "theme", "idea"].includes(kind) ? { ...(mine.mark(kind, node.id) ?? {}), visited: kind === "idea" && !!mine.visit?.(kind, node.id) } : null;
   const marks = m ? marksLabel(mine, kind, node.id) : "";
   const wroteMark = node.wrote ? `<circle class="wrote-mark" cx="${(x + node.r * 0.72).toFixed(1)}" cy="${(y - node.r * 0.72).toFixed(1)}" r="5.5"/>` : "";
-  const aria = [node.kind === "mine" ? `Your idea: ${node.label}` : node.label, node.extra, node.wrote ? `you wrote ${node.wrote === 1 ? "once" : `${node.wrote} times`} about it` : "", node.kind === "ghost" ? "from another theme" : "", marks].filter(Boolean).join(", ");
+  const aria = [node.kind === "mine" ? `Your idea: ${node.label}` : node.label, node.sub, node.extra, node.wrote ? `you wrote ${node.wrote === 1 ? "once" : `${node.wrote} times`} about it` : "", node.kind === "ghost" ? "from another theme" : "", marks].filter(Boolean).join(", ");
   let shape, text;
   if (node.kind === "area" || node.kind === "theme") {
     const per = Math.max(8, Math.floor((node.r * 1.7) / 7.6));
@@ -77,7 +77,7 @@ function nodeSvg(node, p, mine, dimOthers) {
     const lh = 15, total = lines.length * lh + 14;
     const y0 = y - total / 2 + 12;
     shape = `<circle class="bubble" cx="${x}" cy="${y}" r="${node.r.toFixed(1)}"/>`;
-    text = `<text class="bubble-label" text-anchor="middle">${tspans(lines, x, y0, lh)}</text><text class="bubble-sub" text-anchor="middle" x="${x}" y="${(y0 + lines.length * lh + 1).toFixed(1)}">${esc(node.sub)}</text>`;
+    text = `<text class="bubble-label" text-anchor="middle">${tspans(lines, x, y0, lh)}</text> <text class="bubble-sub" text-anchor="middle" x="${x}" y="${(y0 + lines.length * lh + 1).toFixed(1)}">${esc(node.sub)}</text>`;
   } else if (node.kind === "mine") {
     const s = node.r;
     shape = `<rect class="mine-node" x="${(x - s).toFixed(1)}" y="${(y - s).toFixed(1)}" width="${2 * s}" height="${2 * s}" rx="5" transform="rotate(45 ${x} ${y})"/>`;
