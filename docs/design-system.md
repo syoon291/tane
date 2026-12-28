@@ -31,13 +31,13 @@ Large title 34 bold (`h2.page-title`; an idea's claim 26 serif), title 22, headl
 
 ## Components
 
-- Navigation bar (`.top`, `.nav-back`, `.nav-title`, `.brand`): the page background with no hairline at the top; `.scrolled` gives it the translucent `--bar` material (saturate + blur), a hairline and the compact title. The back control is a chevron and the parent's name in the tint; the Data button is a plain tinted glyph.
+- The navigation bar (`.top`) starts with the page background and no hairline. Scrolling past the heading reveals a hairline and a centered title. The title and parent name each have room for two 20px lines in the 44px bar. At widths up to 600px, the scrolled bar uses solid `--bar` and the tinted chevron reads "Back". Scrolling to the top restores the parent name. Wider screens keep the parent name and use translucent material on scroll. The Data button stays a tinted glyph.
 - Source search (`.source-summary`): the muted result count and **Clear search** share a row. Clear uses the source `--accent`, not the personal-note tint. Separate headings distinguish claims from evidence found only in videos.
 - Inset grouped lists (`.rows`, `.row`): one `--surface` card with 18px corners on the grouped background; rows have no borders of their own, hairline separators inset 16px from the left, a trailing chevron (`--chevron`), 44px minimum height, `--pressed` while pressed. Section headers (`h3`) are footnote, uppercase, `--muted`, inset 16px like the rows.
 - Collapsible entries (`.fold-head`, `.fold-title`, `.fold-sum`, `.fold-chev`, `.fold-body`, `.fold-all`): a full-width head button with a `--mine` disclosure chevron (down open, right collapsed); collapsed, `.fold-sum` shows the first line, ellipsized.
 
 - Progress marks (owner content, so `--mine`; every mark has a word): `.prio-badge` (P1-P3, solid `--mine`), `.covered-badge` (check and "Covered" on `--mine-soft`), `.visited-badge` (outlined, `--muted`, the only non-owner-accent one because a visit is not a decision); `.marks-bar` with `.mark-btn` (pill, `aria-pressed` fills it) and `.prio-seg` (the segmented control with the chosen priority in `--mine`); `.resume-card` (Continue, `--mine` left edge); `.jump` and `.queue-section` folds with `.queue-row` and the round `.queue-check` (44px). On the map: `.prio-tag`, covered check, visited ring, `.dim` for faded non-priority nodes.
-- Breadcrumb (`.crumbs`): under the large title, footnote size, wraps, `›` separators, 44px-tall tap areas.
+- The breadcrumb (`.crumbs`) wraps below the large title in footnote type. Ancestors are underlined links with 44px-tall tap areas and `›` separators.
 - Video card (`.card.video`), quotes (`.quote`, serif italic with a left rule), prompts (serif cards).
 - Link groups (`.link-group.kind-*`): a colored heading with its mark, items with a colored left edge, a direction line and the why.
 - Your notes (`.mine-section`): dashed `--mine` border on `--mine-soft`, always after and outside the source block.

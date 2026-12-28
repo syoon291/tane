@@ -103,7 +103,7 @@ export function mapModel(level, id, ix, mine, { show = "all", folder = "", colle
     }).filter((r) => r.visible);
     const max = Math.max(1, ...rows.map((r) => r.count));
     for (const { a, themes, count } of rows) {
-      add({ id: a.id, kind: "area", label: a.name, sub: n(count, "idea"), count, r: sizeFor(count, max, 36, 66), href: hrefFor("area", a.id), wrote: wrote("area", a.id).all, extra: `${n(themes.length, "theme")}, ${n(count, "idea")}` });
+      add({ id: a.id, kind: "area", label: a.name, sub: n(count, "idea"), count, r: sizeFor(count, max, 36, 66), href: hrefFor("area", a.id), wrote: wrote("area", a.id).all, extra: n(themes.length, "theme") });
     }
     nodeOfIdea = (i) => { const { area } = ix.parentsOf(i.id); return area && byId.has(area.id) ? area.id : null; };
   } else if (level === "area") {

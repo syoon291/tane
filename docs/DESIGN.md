@@ -1,3 +1,9 @@
+---
+owns:
+  - styles.css
+status: current
+---
+
 # tane — Design System (`DESIGN.md`)
 
 Apple HIG-native, editorial, zero-dependency phone PWA design contract (`390×844` primary, `320×568` floor). Preserves `tane`'s strict three-voice separation (source ideas vs. owner's `--mine` voice vs. offline `--claude` analysis), OLED dark mode, collapsing large-title navigation bar, and automated WCAG contrast floors (`scripts/contrast.mjs`).
@@ -12,7 +18,7 @@ Apple HIG-native, editorial, zero-dependency phone PWA design contract (`390×84
 | `--claude` (Blue) | `#2b5397` | `#9fbcee` | Offline analyst perspectives & discussions |
 | `--supports` / `--contradicts` / `--extends` | Semantic | Semantic | Idea graph edge types (always paired with text labels) |
 
-Contrast floors (`npm run check`): `ink` and `muted` `>= 7:1`; colored text `>= 4.5:1` on all surfaces.
+The fast check enforces contrast of at least 7:1 for `ink` and `muted` and 4.5:1 for colored text on all surfaces.
 
 ## 2. Typography & Editorial Pairing
 
@@ -22,7 +28,7 @@ Contrast floors (`npm run check`): `ink` and `muted` `>= 7:1`; colored text `>= 
 
 ## 3. Native iOS Chrome, Sheets & Motion
 
-- **Collapsing Large-Title Nav Bar:** Translucent `saturate(180%) blur(24px)` material with `0.5px` hairline appearing via `IntersectionObserver` when `h2.page-title` scrolls under the bar.
+- **Collapsing navigation bar** — When the heading scrolls under the bar, show a 0.5px hairline and a centered title of up to two lines. At 600px and below use solid `--bar` and a short "Back" link. Wider screens keep the parent name and translucent `saturate(180%) blur(24px)` material. See [navigation components](design-system.md#components).
 - **Bottom navigation:** Keep the floating tab capsule and the violet quick-note button side by side, below the player. Use a solid fill for the current tab (green, violet for Mine).
 - **Bottom Sheets (`<dialog>`):** Modern `26px` top corner radius, top grabber pill, `@starting-style` + `transition-behavior: allow-discrete` spring slide-up/down (`--spring-sheet`), and blurred backdrop (`blur(4px)`).
 - **Spring Physics (CSS `linear()`):** `--spring-snappy` for iOS toggle switches (`51×31px`), FAB, buttons, chips, segmented controls, and toasts; full `@media (prefers-reduced-motion: reduce)` disablement.
