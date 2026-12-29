@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMine } from "../mine-store.js";
+import { buildBackup } from "../backup.js";
 import { openDB, getDevice, KEY_PATHS } from "../db.js";
 import { TOMBSTONES, tombstoneId } from "../merge.js";
 
@@ -16,11 +17,13 @@ function fakeDb(initial = {}, deviceInit = {}) {
     stores.set(name, new Map((initial[name] ?? []).map((r) => [r[KEY_PATHS[name]], { ...r }])));
   }
   const device = new Map(Object.entries(deviceInit));
+  const meta = new Map([["syncEra", "test-era"]]);
   const counts = { getAll: 0, getDevice: 0, putMine: 0, delMine: 0 };
 
   return {
     stores,
     device,
+    meta,
     counts,
     async getAll(store) {
       counts.getAll++;
@@ -28,6 +31,7 @@ function fakeDb(initial = {}, deviceInit = {}) {
     },
     async putMine(writes, at = new Date().toISOString()) {
       counts.putMine++;
+      meta.set("notesPending", true);
       for (const { store, record } of writes) {
         const kp = KEY_PATHS[store];
         stores.get(store).set(record[kp], { ...record, editedAt: at });
@@ -35,6 +39,7 @@ function fakeDb(initial = {}, deviceInit = {}) {
     },
     async delMine(dels, writes = [], at = new Date().toISOString()) {
       counts.delMine++;
+      meta.set("notesPending", true);
       for (const { store, key } of dels) {
         stores.get(store).delete(key);
         const id = tombstoneId(store, key);
@@ -44,6 +49,16 @@ function fakeDb(initial = {}, deviceInit = {}) {
         const kp = KEY_PATHS[store];
         stores.get(store).set(record[kp], { ...record, editedAt: at });
       }
+    },
+    async ensureSyncEra() { return "test-era"; },
+    async getMeta(key, fallback) { return meta.get(key) ?? fallback; },
+    async dumpWithEra(names) { return { stores: await this.dump(names), era: "test-era" }; },
+    async updateSyncDevice(writes, deletes, opts) {
+      if (!opts.canWrite() || device.get("githubToken") !== opts.expectToken ||
+          (device.get("accountOwner") ?? null) !== opts.expectOwner) return false;
+      for (const [key, value] of Object.entries(writes)) device.set(key, value);
+      for (const key of deletes) device.delete(key);
+      return true;
     },
     async dump(names) {
       const out = {};
@@ -155,7 +170,7 @@ test("Map indexes stay consistent across load, incremental writes, updates, dele
   assert.equal(db.counts.getAll, 0, "incremental write() never calls db.getAll()");
   assert.equal(db.counts.getDevice, 0, "incremental write() never calls db.getDevice()");
   assert.equal(mine.status.pending, true);
-  assert.equal(db.device.get("notesPending"), true);
+  assert.equal(db.meta.get("notesPending"), true);
 
   // A bulk restore into db + refresh() cleanly reloads and rebuilds all Map indexes.
   db.stores.get("notes").clear();
@@ -166,6 +181,56 @@ test("Map indexes stay consistent across load, incremental writes, updates, dele
   assert.equal(mine.api().note("n0"), null);
   assert.equal(mine.api().note("n-restored")?.text, "From backup");
   assert.deepEqual(mine.api().collections.map((c) => c.name), ["Beta", "Zebra"]);
+});
+
+test("unavailable identity storage stops sync without a request or an unhandled rejection", async () => {
+  const db = fakeDb({}, { githubToken: "test-only", notesPending: true });
+  let requests = 0;
+  const mine = createMine({ db, fetchFn: async () => { requests++; throw new Error("unexpected"); } });
+  await mine.load();
+  const get = db.getDevice;
+  for (const key of ["githubToken", "accountOwner"]) {
+    db.getDevice = async (name, fallback) => {
+      if (name === key) throw new Error("unreadable");
+      return get(name, fallback);
+    };
+    const result = await mine.sync({ silent: true });
+    assert.equal(result.ok, false);
+    assert.match(result.message, /storage/);
+    assert.equal(mine.status.error, "");
+  }
+  db.getDevice = get;
+  db.getMeta = async () => { throw new Error("unreadable"); };
+  assert.equal((await mine.sync()).ok, false);
+  assert.match(mine.status.error, /storage/);
+  assert.equal(mine.status.syncing, false);
+  assert.equal(db.device.has("notesSyncError"), false);
+  assert.equal(db.device.get("notesPending"), true);
+  assert.equal(requests, 0);
+});
+
+test("a mismatched remote deletion stops sync before upload or local merge", async () => {
+  const notes = [{ id: "n1", text: "Test note" }];
+  const db = fakeDb({ notes }, { githubToken: "test-only", notesPending: true });
+  const remote = buildBackup({
+    deleted: [{ id: tombstoneId("notes", "n1"), store: "notes", key: "n2", at: "2026-01-02T00:00:00Z" }],
+  });
+  let uploads = 0;
+  const fetchFn = async (url, init) => {
+    if (init.method === "PUT") { uploads++; return Response.json({ content: { sha: "new" } }); }
+    if (!url.includes("/contents/")) return Response.json({ private: true });
+    if (init.headers.Accept.includes("object")) return Response.json({ sha: "old" });
+    return Response.json(remote);
+  };
+  const mine = createMine({ db, fetchFn });
+  await mine.load();
+  const result = await mine.sync();
+  assert.equal(uploads, 0);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /deleted/);
+  assert.deepEqual(await db.getAll("notes"), notes);
+  assert.deepEqual(await db.getAll(TOMBSTONES), []);
+  assert.equal(db.device.get("notesPending"), true);
 });
 
 test("silent sync on leaving does not persist a false notesSyncError banner when aborted", async () => {

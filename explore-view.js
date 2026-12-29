@@ -130,7 +130,7 @@ export function areasPage(ix, sourceLine = "", { query = "", bar = "", map = nul
       <div><dt>Videos</dt><dd>${t.videos}</dd></div>
     </dl>
     <div class="search"><label for="source-q" class="visually-hidden">Search ideas, quotes, video titles, summaries, key points and creators</label>
-      <input id="source-q" type="search" placeholder="Search ideas, quotes, creators" autocomplete="off" value="${esc(query)}">
+      <input id="source-q" type="search" placeholder="Search" autocomplete="off" value="${esc(query)}">
     </div>
     <div id="source-results">${sourceResults(ix, query)}</div>
     <div id="source-browse"${query.trim() ? " hidden" : ""}>

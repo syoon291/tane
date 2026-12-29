@@ -12,6 +12,7 @@ function worker(network = async () => { throw new Error("offline"); }) {
   const handlers = {};
   const self = {
     registration: { scope },
+    skipWaiting: async () => { self.ready = true; },
     addEventListener: (type, fn) => { handlers[type] = fn; },
     clients: { claim: async () => { self.claimed = true; } },
   };
@@ -23,6 +24,13 @@ function worker(network = async () => { throw new Error("offline"); }) {
       if (!stores.has(key)) stores.set(key, new Map());
       const files = stores.get(key);
       return {
+        async addAll(requests) {
+          for (const req of requests) {
+            assert.equal(req.cache, "reload");
+            assert.ok(req.url.startsWith(scope));
+            files.set(req.url, new Response("installed"));
+          }
+        },
         async match(req, { ignoreSearch } = {}) {
           const url = urlOf(req);
           if (!ignoreSearch) return files.get(url)?.clone();
@@ -45,6 +53,7 @@ function worker(network = async () => { throw new Error("offline"); }) {
   const calls = [];
   const current = runInNewContext(script + "\nCACHE", {
     self, caches, URL, Response, location: new URL("sw.js", scope),
+    Request: class extends Request { constructor(path, opts) { super(urlOf(path), opts); } },
     fetch(req, options) { calls.push([req.url, options.cache]); return network(); },
     setTimeout(fn, ms) { alarm = { fn, ms }; return alarm; },
     clearTimeout(id) { if (id === alarm) alarm = null; },
@@ -58,6 +67,7 @@ function worker(network = async () => { throw new Error("offline"); }) {
       const cache = await caches.open(key);
       return (await cache.match(path))?.text();
     },
+    install() { handlers.install({ waitUntil }); return Promise.all(pending); },
     activate() { handlers.activate({ waitUntil }); return Promise.all(pending); },
     request(path, { method = "GET", mode = "same-origin" } = {}) {
       const request = { url: urlOf(path), method, mode };
@@ -73,6 +83,15 @@ function worker(network = async () => { throw new Error("offline"); }) {
     },
   };
 }
+
+test("installation reloads the app, demo and account modules within Tane's scope", async () => {
+  const sw = worker();
+  await sw.install();
+  assert.equal(sw.self.ready, true);
+  for (const path of ["./", "index.html", "app.js", "account-view.js", "styles.css", "demo/library.json"]) {
+    assert.equal(await sw.cached(sw.current, path), "installed");
+  }
+});
 
 test("activation retires only older numbered Tane caches on the shared origin", async () => {
   const sw = worker();

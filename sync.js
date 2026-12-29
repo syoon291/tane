@@ -140,11 +140,12 @@ async function shaOf(token, path, fetchFn) {
 // Write the widget's file (widget/today.json). It is made from the notes on
 // this phone, so the newest write simply wins: on a conflict it takes the new
 // version's sha and writes again. Like the notes, it goes only to a private repo.
-export async function writeWidget(token, text, { fetchFn = fetch, message = "tane widget" } = {}) {
+export async function writeWidget(token, text, { fetchFn = fetch, message = "tane widget", beforeWrite } = {}) {
   const access = await checkAccess(token, fetchFn);
   if (access.private !== true) throw new SyncError(`${REPO} is not private, so the widget's quotes were not sent.`, "public");
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const sha = await shaOf(token, WIDGET_PATH, fetchFn);
+    if (beforeWrite) await beforeWrite();
     const out = await putOnce(token, text, sha, fetchFn, message, WIDGET_PATH);
     if (!out.conflict) return out;
   }

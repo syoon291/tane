@@ -174,19 +174,31 @@ export function storesToRows(stores, keyPaths) {
 // never uploaded over, since a sync only uploads rows it merged.
 export function rowsToStores(rows, keyPaths) {
   const out = {};
+  const seen = new Set();
+  const invalid = () => new AccountError("An account record is invalid. Sync stopped to protect this phone's data.");
   for (const name of Object.keys(keyPaths)) if (!NEVER_SYNCED.has(name)) out[name] = [];
   for (const row of rows) {
+    if (!row || typeof row.store !== "string") throw invalid();
     if (!syncable(row.store, keyPaths) || row.store === TOMBSTONES) continue;
+    // The server addresses rows by store and key. A malformed payload must
+    // neither overwrite a different local record nor stand in for a saved copy.
+    const rowKey = rowId(row.store, row.key);
+    if (seen.has(rowKey) || typeof row.deleted !== "boolean" || !Number.isFinite(Date.parse(row.edited_at))) throw invalid();
+    seen.add(rowKey);
     if (!row.deleted) {
-      // A record without its key (malformed, or from a newer tane) is left out.
-      if (row.data && typeof row.data === "object" && row.data[keyPaths[row.store]] != null) out[row.store].push(row.data);
+      const key = row.data?.[keyPaths[row.store]];
+      if (key == null || JSON.stringify(key) !== row.key) throw invalid();
+      out[row.store].push(row.data);
       continue;
     }
     let key;
-    try { key = JSON.parse(row.key); } catch { continue; }
-    const d = row.data && typeof row.data === "object" ? row.data : {};
+    try { key = JSON.parse(row.key); } catch { throw invalid(); }
     const id = tombstoneId(row.store, key);
-    out[TOMBSTONES].push({ ...d, id, store: row.store, key, at: clampAt(d.at || row.edited_at) });
+    // A bare server deletion has no payload. When there is one, it must
+    // identify this exact row before normalization.
+    const d = row.data;
+    if (JSON.stringify(key) !== row.key || (d != null && (d.id !== id || d.store !== row.store || d.key !== key || !Number.isFinite(Date.parse(d.at))))) throw invalid();
+    out[TOMBSTONES].push({ ...d, id, store: row.store, key, at: clampAt(d?.at ?? row.edited_at) });
   }
   return out;
 }
@@ -205,9 +217,10 @@ export function rowsToPush(merged, remote) {
 // ---------- sync ----------
 
 // Every row this person has, a page at a time.
-export async function pullRows(cfg, session, fetchFn = fetch) {
+export async function pullRows(cfg, session, fetchFn = fetch, beforeRequest) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE) {
+    if (beforeRequest) await beforeRequest();
     const page = await call(cfg, fetchFn, "/rest/v1/records", {
       token: session.accessToken, profile: SCHEMA,
       query: `?select=store,key,data,edited_at,deleted&order=store.asc,key.asc&limit=${PAGE}&offset=${offset}`,
@@ -218,25 +231,33 @@ export async function pullRows(cfg, session, fetchFn = fetch) {
   }
 }
 
-export async function pushRows(cfg, session, rows, fetchFn = fetch) {
+export async function pushRows(cfg, session, rows, fetchFn = fetch, beforeRequest) {
   let written = 0;
   for (let i = 0; i < rows.length; i += PUSH_BATCH) {
-    const n = await call(cfg, fetchFn, "/rest/v1/rpc/push", { method: "POST", token: session.accessToken, profile: SCHEMA, body: { rows: rows.slice(i, i + PUSH_BATCH) } });
-    written += Number(n) || 0;
+    if (beforeRequest) await beforeRequest();
+    const batch = rows.slice(i, i + PUSH_BATCH);
+    const n = await call(cfg, fetchFn, "/rest/v1/rpc/push", { method: "POST", token: session.accessToken, profile: SCHEMA, body: { rows: batch } });
+    if (!Number.isInteger(n) || n < 0 || n > batch.length) throw new AccountError("The server did not confirm how many records it saved. Sync again.");
+    written += n;
   }
   return written;
 }
 
 // One sync: pull, merge with `local` (this device's dump of the owner's
 // stores), upload what the merge changed. resolvers: per-store merges
-// (progress.js RESOLVERS: visits, days, songs). Returns the merged stores (for
-// the caller to apply here), how many rows came down and how many went up.
-export async function cloudSync(cfg, session, local, keyPaths, fetchFn = fetch, resolvers = {}) {
-  const remoteRows = await pullRows(cfg, session, fetchFn);
+// (progress.js RESOLVERS: visits, days, songs). Optional `beforeRequest` runs
+// before each page or batch so callers can abort if the account or erase era changed.
+// Returns the merged stores (for the caller to apply here), how many rows came
+// down, how many were sent and how many the server actually accepted.
+export async function cloudSync(cfg, session, local, keyPaths, fetchFn = fetch, resolvers = {}, { beforeRequest, beforePush = beforeRequest, validate } = {}) {
+  const remoteRows = await pullRows(cfg, session, fetchFn, beforeRequest);
   const mine = Object.fromEntries(Object.entries(local || {}).filter(([name]) => !NEVER_SYNCED.has(name)));
-  const merged = mergeStores(mine, rowsToStores(remoteRows, keyPaths), keyPaths, resolvers);
+  const theirs = rowsToStores(remoteRows, keyPaths);
+  const problem = validate?.(mine) || validate?.(theirs);
+  if (problem) throw new AccountError(`Sync stopped to protect this phone's data. ${problem.error}`);
+  const merged = mergeStores(mine, theirs, keyPaths, resolvers);
   const remote = new Map(remoteRows.map((r) => [rowId(r.store, r.key), r]));
   const push = rowsToPush(storesToRows(merged, keyPaths), remote);
-  const written = push.length ? await pushRows(cfg, session, push, fetchFn) : 0;
+  const written = push.length ? await pushRows(cfg, session, push, fetchFn, beforePush) : 0;
   return { merged, pulled: remoteRows.length, pushed: push.length, written };
 }

@@ -207,12 +207,16 @@ function renderResults() {
     : `<li class="hint">Nothing matches.</li>`;
 }
 
-// The record as it is now: a sync may have brought a newer copy while the sheet was open,
-// so an edit applies only the text and links to it.
+// A refresh can replace the original while the editor is open. Keep the
+// draft on screen instead of reviving a deletion or overwriting newer text.
 function current(d) {
   if (!d.rec) return null;
   const api = app.mine.api(app.index());
-  return (d.mode === "idea" ? api.idea(d.rec.id) : api.note(d.rec.id)) || d.rec;
+  const latest = d.mode === "idea" ? api.idea(d.rec.id) : api.note(d.rec.id);
+  if (JSON.stringify(latest) !== JSON.stringify(d.rec)) {
+    throw new Error("This entry changed elsewhere. Copy any draft, then reopen the entry to see the latest version.");
+  }
+  return latest;
 }
 
 // Each handler keeps its own `d`: closing the sheet mid-save clears `draft`.
@@ -228,7 +232,7 @@ async function onSave() {
     await app.mine.saveNote(makeNote({ text, links: d.links, context: d.context, promptId: d.promptId }));
   }
   const what = d.mode === "idea" ? "Idea saved." : "Note saved.";
-  close();
+  if (draft === d) close();
   announce(what);
   app.toast(what);
 }
@@ -239,7 +243,7 @@ async function onPromote() {
   if (!text) { say("Write something first: the idea starts with these words.", "bad"); return; }
   const note = d.rec ? { ...current(d), text, links: d.links } : makeNote({ text, links: d.links, context: d.context, promptId: d.promptId });
   const idea = await app.mine.promote(note);
-  close();
+  if (draft === d) close();
   announce("Made into your idea.");
   location.hash = mineHref(idea.id);
 }
@@ -247,13 +251,14 @@ async function onPromote() {
 async function onDelete() {
   const d = draft;
   const isIdea = d.mode === "idea";
+  const record = current(d);
   const msg = isIdea
     ? "Delete this idea of yours? The note it came from stays."
-    : current(d).ideaId ? "Delete this note? The idea you made from it stays." : "Delete this note?";
+    : record.ideaId ? "Delete this note? The idea you made from it stays." : "Delete this note?";
   if (!confirm(msg)) return;
   const id = d.rec.id;
   if (isIdea) await app.mine.deleteIdea(id); else await app.mine.deleteNote(id);
-  close();
+  if (draft === d) close();
   announce(isIdea ? "Idea deleted." : "Note deleted.");
   app.toast(isIdea ? "Idea deleted." : "Note deleted.");
   if (isIdea && location.hash.startsWith(mineHref(id))) location.hash = "#mine";
