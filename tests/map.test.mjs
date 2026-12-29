@@ -113,6 +113,35 @@ test("Explore opens on the map: bubbles are links, with the toggle, filters and 
   assert.match(theme, /Your notes|Claude's take/);
 });
 
+test("the short-phone spacing applies to the first Areas map and its visible key", () => {
+  const home = page("#explore");
+  assert.match(home, /id="source-browse".*class="map-bar".*class="map-options".*class="map" data-level="areas".*<\/svg>\s*<\/div>\s*<ul[^>]*class="map-legend"[^>]*aria-label="Key">.*Contradicts/s);
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const rule = css.match(/@media\s*\(max-width:\s*480px\)\s*and\s*\(max-height:\s*calc\((\d+)vw\s*\+\s*(\d+)px\)\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/);
+  assert.ok(rule, "the height cutoff should scale with the width of the map");
+  const [, vw, px, compact] = rule;
+  const applies = (width, height) => height <= width * Number(vw) / 100 + Number(px);
+  assert.ok(applies(320, 568) && applies(360, 600) && applies(361, 600));
+  assert.ok(!applies(320, 601) && !applies(375, 667) && !applies(390, 844));
+  assert.match(compact, /#view:has\(> #source-browse > \.map\[data-level="areas"\]\)\s*\{[^}]*padding-top:\s*5px/);
+  assert.match(compact, /\.map-bar\s*\{[^}]*margin-block:\s*4px 2px/);
+  assert.match(compact, /\.map-options:not\(\[open\]\)\s*\{[^}]*margin-bottom:\s*2px/);
+  assert.match(compact, /\.map\[data-level="areas"\] \+ \.map-legend\s*\{[^}]*margin-top:\s*2px/);
+});
+
+test("the labeled map folder picker keeps its selection and an explicit 44px WebKit target", () => {
+  const folder = foldersOf(ix)[0];
+  const html = page("#explore", mineOf(), { view: "map", folder });
+  const picker = html.match(/<label class="folder-pick"><span>Folder<\/span>\s*<select id="map-folder">(.*?)<\/select>\s*<\/label>/s);
+  assert.ok(picker);
+  assert.ok(picker[1].includes('<option value="">All folders</option>'));
+  assert.ok(picker[1].includes('<option value="' + folder + '" selected>'));
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const rule = css.match(/\.map-filters #map-folder\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rule, /(?:^|;)\s*height:\s*44px\b/, "WebKit ignores min-height on the native picker");
+  assert.match(rule, /font-size:\s*16px\b/);
+});
+
 test("multiline map links keep the visible name and idea count together in reading order", () => {
   for (const [hash, href, name, count, extra] of [
     ["#explore", "#explore/area/area-a1c3e5", "Attention and time", "6 ideas", "2 themes"],

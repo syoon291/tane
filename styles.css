@@ -895,6 +895,15 @@ body.has-player .toast { bottom: calc(88px + var(--dock-h) + env(safe-area-inset
   .source-line { order: 2; }
   #source-browse > .map-bar { margin-top: 8px; }
 }
+/* The demo's 360 × 273 map grows about 76px taller per 100px of width.
+   Tighten the gaps when the key would meet the tabs, leaving 5px for
+   the search field's focus outline. */
+@media (max-width: 480px) and (max-height: calc(76vw + 350px)) {
+  #view:has(> #source-browse > .map[data-level="areas"]) { padding-top: 5px; }
+  #source-browse:has(> .map[data-level="areas"]) > .map-bar { margin-block: 4px 2px; }
+  #source-browse:has(> .map[data-level="areas"]) > .map-options:not([open]) { margin-bottom: 2px; }
+  #source-browse > .map[data-level="areas"] + .map-legend { margin-top: 2px; }
+}
 .map-options { margin-bottom: 6px; }
 .map-options summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 5px;
@@ -907,6 +916,8 @@ body.has-player .toast { bottom: calc(88px + var(--dock-h) + env(safe-area-inset
 .map-options[open] summary::after { transform: rotate(225deg); margin-block: 4px 0; }
 .map-filters .folder-pick { width: 100%; justify-content: space-between; }
 .map-filters select { flex: 1; min-width: 0; }
+/* WebKit can ignore min-height on the native folder picker. */
+.map-filters #map-folder { height: 44px; font-size: 16px; }
 .map-bar .seg-btn { padding-inline: 8px; }
 .area-index { counter-reset: area; }
 .area-index .row { padding-left: 52px; counter-increment: area; }
