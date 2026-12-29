@@ -17,7 +17,7 @@ GitHub Pages, source GitHub Actions. The URL is in `docs/docsic.json`. The repo 
 
 ## Offline (service worker)
 
-`sw.js` precaches the shell (every module, `styles.css`, the manifest, icons and `demo/library.json`). The current cache is `tane-v17`. Installation reloads all shell files and calls `skipWaiting()` only after the full set is cached. Bump `CACHE` when updating the shell. Cache storage is shared across the Pages origin. Activation deletes only older numbered `tane-vN` caches and leaves newer versions and other apps' caches alone.
+`sw.js` precaches the shell (every module, `styles.css`, the manifest, icons and `demo/library.json`). The current cache is `tane-v18`. Installation reloads all shell files and calls `skipWaiting()` only after the full set is cached. Bump `CACHE` when updating the shell. Cache storage is shared across the Pages origin. Activation deletes only older numbered `tane-vN` caches and leaves newer versions and other apps' caches alone.
 
 Only GETs inside the registration scope go through the worker. It revalidates with the network first and saves successful 200 responses in the current cache. On network failure or after 2.5 seconds, it looks in that cache alone, ignoring the query string. Only navigations can fall back to its `index.html`. A miss keeps a slow request alive or returns a network error if the request failed. A late response can still refresh the cache.
 
