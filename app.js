@@ -7,11 +7,11 @@
 // store and its sync in mine-store.js, the account (sign-in and its sync,
 // once accounts are set up) in account-view.js.
 import { $, esc, when, announce, downloadFile, keepOpenerFocus } from "./ui.js";
-import { get, put, getDevice, setDevice, delDevice } from "./db.js";
+import { get, put, getDevice, getMeta } from "./db.js";
 import { parseLibrary, buildIndex, plural } from "./library.js";
 import { parseHash } from "./router.js";
 import { renderExplore, sourceResults } from "./explore-view.js";
-import { REPO, LIBRARY_PATH, fetchLibrary, checkAccess, reloadDue, SyncError } from "./sync.js";
+import { REPO, LIBRARY_PATH, fetchLibrary, reloadDue, SyncError } from "./sync.js";
 import { initDataSheet, openDataSheet, TOKEN_STEPS } from "./data-view.js";
 import { renderMine, mineResults } from "./mine-view.js";
 import { createMine } from "./mine-store.js";
@@ -19,8 +19,8 @@ import { contextFor, replyLinks, isTakeType } from "./notes.js";
 import { initNoteSheet, openNewNote, editNote, editIdea } from "./note-sheet.js";
 import { buildExport, toMarkdown, exportFileName } from "./export.js";
 import { parentOf, barLabel } from "./nav.js";
-import { readFolds, writeFolds, setFolds } from "./collapse.js";
-import { routeItem, resolveItem, markId, saveScroll, scrollOf } from "./progress.js";
+import { readFolds, writeFolds, setFolds, FOLD_KEY } from "./collapse.js";
+import { routeItem, resolveItem, markId, saveScroll, scrollOf, SCROLL_KEY } from "./progress.js";
 import { todayPage } from "./today-view.js";
 import { dayKey, pickToday, dayRecord, dayValid } from "./today.js";
 import { appLink } from "./widget.js";
@@ -30,8 +30,8 @@ import { renderVerses, versesResults, defaultFilter, versesOf } from "./verses-v
 import { initVerseSheet, openVerseSheet } from "./verse-sheet.js";
 import { startSession, answer, isRetry, MODES } from "./memorize.js";
 import { initMusicSheet, openMusicSheet } from "./music-sheet.js";
-import { initPlayer, play } from "./player.js";
-import { accountAutoSync, acceptSignInLink, isSignInHash, accountError, accountLinked, loadAccountStatus } from "./account-view.js";
+import { initPlayer, play, closePlayer } from "./player.js";
+import { accountAutoSync, acceptSignInLink, isSignInHash, accountError, accountLinked, accountOther, loadAccountStatus } from "./account-view.js";
 
 // The email sign-in link lands here with the tokens in the URL hash: take
 // them out of the address bar (and history) before anything else runs.
@@ -46,6 +46,7 @@ const TOKEN = "githubToken";
 const state = { demo: false, linked: false, record: null, index: null, lastError: "", loading: false, failed: "", sourceQuery: "", mineQuery: "", mineFilter: "all" };
 // The owner's notes and own ideas (memory only in the demo). Set in boot().
 let mine = createMine({ demo: true });
+const openMine = () => createMine({ demo: state.demo, onChange: () => render(), widget: () => (state.index && !state.demo ? { ix: state.index, open: appLink(location) } : null) });
 // The Explore map: Map or List (remembered on this device), and its filters
 // (for this visit only).
 const VIEW_KEY = "tane.exploreView";
@@ -86,7 +87,9 @@ async function loadFromRepo(token, gen) {
   const parsed = parseLibrary(text);
   if (!parsed.ok) throw new SyncError(`library/latest.json could not be used: ${parsed.error}`, "invalid");
   const record = { id: "current", data: parsed.library, loadedAt: new Date().toISOString(), source: `${REPO}/${LIBRARY_PATH}` };
-  await put("library", record);
+  if (await getDevice(TOKEN, null) !== token || gen !== generation) return null;
+  await put("library", record, mine.era);
+  if (gen !== generation) return null;
   state.record = record;
   state.lastError = "";
   const index = buildIndex(parsed.library);
@@ -129,14 +132,15 @@ const app = {
   state,
   // Link this device: keep the token once GitHub shows it the repo, then load the library.
   async link(token) {
-    try { await checkAccess(token); }
+    try { await mine.changeLink(token); }
     catch (err) { return { ok: false, message: err.message }; }
-    await setDevice(TOKEN, token);
-    generation++;
+    const gen = ++generation;
     state.linked = true;
     await inflight; // a reload started with the old token finishes (and is dropped) first
+    if (gen !== generation) return STALE;
     const out = await app.reload();
-    if (!state.demo) { await mine.refresh(); mine.sync(); }
+    if (gen !== generation) return STALE;
+    mine.sync();
     return out.ok ? { ok: true, message: `Linked. ${out.message}` } : { ok: true, message: `Linked, but the library did not load: ${out.message}` };
   },
   // One reload at a time: a second call while one runs gets the same result. Never rejects.
@@ -145,23 +149,43 @@ const app = {
     return inflight;
   },
   async unlink() {
+    await mine.changeLink(null);
     generation++;
-    await delDevice(TOKEN);
     state.linked = false;
     state.lastError = "";
-    await mine.refresh();
     render();
   },
   get mine() { return mine; },
   render: () => render(),
-  // The Account section erased this phone (owner stores, library, tane-data link).
+  beforeErase() {
+    generation++;
+    mine.cancelSync();
+    state.linked = false;
+  },
+  // The Account section erased this phone (owner stores, library, tane-data link,
+  // and device-local UI state such as collapsed ids and scroll positions).
   async erased() {
     generation++;
+    mine.cancelSync();
     state.linked = false;
     state.record = null;
     state.index = null;
     state.lastError = "";
-    await mine.refresh();
+    state.sourceQuery = "";
+    state.mineQuery = "";
+    state.mineFilter = "all";
+    state.map = { view: "map", show: "all", folder: "", collection: "", priorityFirst: false };
+    state.verses = { filter: null, query: "", session: null, mode: "letters" };
+    state.versesOn = false;
+    folds.clear();
+    closePlayer();
+    // Quota-safe: removeItem never writes; wrapped so blocked storage never breaks erase.
+    for (const k of [VIEW_KEY, PRIO_KEY, MODE_KEY, VERSES_ON_KEY, FOLD_KEY, SCROLL_KEY]) {
+      try { localStorage.removeItem(k); } catch {}
+    }
+    // Only this tab's own completed erase can open a new data generation.
+    mine = openMine();
+    await mine.load();
     render();
   },
   setVersesOn: (on) => setVersesOn(on),
@@ -204,6 +228,7 @@ function sourceLine() {
 // The notes sync, in a line for the Mine tab (HTML).
 function syncLine() {
   if (state.demo) return "Demo: what you write here is kept in memory only and is gone when you leave the demo.";
+  if (accountOther()) return `<span class="bad">This phone's data belongs to another account and is not synced here.</span> <button class="link-btn" type="button" data-act="account-open">Open Account</button>`;
   const notes = notesLine();
   const failed = accountError();
   return failed ? `<span class="bad">Account sync failed: ${esc(failed)}</span> <button class="link-btn" type="button" data-act="account-open">Open Account</button> ${notes}` : notes;
@@ -778,11 +803,15 @@ async function boot() {
   keepOpenerFocus(["#note-dialog", "#collect-dialog", "#verse-dialog", "#music-dialog"].map((id) => $(id)));
   initPlayer();
   state.demo = new URLSearchParams(location.search).has("demo");
-  mine = createMine({ demo: state.demo, onChange: () => render(), widget: () => (state.index && !state.demo ? { ix: state.index, open: appLink(location) } : null) });
+  mine = openMine();
   try {
-    state.linked = !!(await getDevice(TOKEN));
-    state.record = (await get("library", "current")) ?? null;
     await mine.load();
+    if (!state.demo) {
+      const record = await get("library", "current");
+      if (await getMeta("syncEra", null) !== mine.era) throw new Error("This phone was erased. Reload to continue.");
+      state.record = record ?? null;
+      state.linked = mine.status.linked;
+    }
     await loadAccountStatus();
   } catch (err) {
     // No IndexedDB (a private window on some browsers): the demo still works.

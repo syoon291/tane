@@ -80,7 +80,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(60px + env(safe-area-inset-top)); -webkit-text-size-adjust: 100%; overflow-x: clip; overscroll-behavior-y: none; }
+html { scroll-padding-top: calc(60px + env(safe-area-inset-top)); scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom)); -webkit-text-size-adjust: 100%; overflow-x: clip; overscroll-behavior-y: none; }
 body {
   margin: 0;
   overflow-x: clip;
@@ -143,9 +143,9 @@ a { color: var(--accent); }
   position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 50%); pointer-events: none;
   margin: 0; width: min(46vw, 276px);
   font-weight: 600; font-size: 17px; color: var(--ink); text-align: center;
-  opacity: 0; transition: opacity .2s;
+  opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s;
 }
-.top.scrolled .nav-title { opacity: 1; }
+.top.scrolled .nav-title { opacity: 1; visibility: visible; transition: opacity .2s, visibility 0s; }
 .brand { display: flex; align-items: center; gap: 3px; min-height: 44px; padding: 0 6px; font: 700 25px/1 var(--serif); color: var(--ink); text-decoration: none; letter-spacing: -.01em; }
 .brand[hidden], .nav-back[hidden] { display: none; }
 .mark { width: 28px; height: 28px; fill: var(--accent); stroke: none; }
@@ -156,7 +156,7 @@ a { color: var(--accent); }
   color: var(--accent); font: 400 17px/1.2 var(--sans); text-decoration: none;
 }
 .nav-back svg { flex: none; width: 12px; height: 21px; stroke-width: 2.6; }
-.nav-back:active { opacity: .4; }
+.nav-back:active { color: var(--ink); text-decoration: underline; }
 .nav-back .back-short { display: none; }
 @media (max-width: 600px) {
   .top.scrolled .nav-back { gap: 3px; padding-right: 2px; }
@@ -173,7 +173,7 @@ a { color: var(--accent); }
 /* Bar buttons: plain tinted glyphs, as in an iOS toolbar. */
 .top .icon-btn { background: transparent; color: var(--accent); }
 .top .icon-btn svg { width: 24px; height: 24px; }
-.top .icon-btn:active { opacity: .4; transform: none; }
+.top .icon-btn:active { color: var(--ink); opacity: 1; transform: none; }
 .demo-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   max-width: 600px; margin: 0 auto; padding: 0 16px;
@@ -222,7 +222,7 @@ h5 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600;
 .crumbs a { padding: 15px 0; color: var(--accent); text-decoration: underline; text-underline-offset: .16em; }
 .crumbs [aria-current] { color: var(--muted); overflow-wrap: anywhere; }
 /* A trail of one (the top of a tab) only repeats the large title: kept for screen readers. */
-.crumbs:has(li:only-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.crumbs:has(li:only-child), .crumbs:has(li:only-child) ol { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- inset grouped lists (drill-down rows) ---------- */
 /* One rounded section card; rows inside are separated by hairlines inset from
@@ -525,8 +525,8 @@ dialog[open]::backdrop {
 .token-form input { min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--muted); background: var(--bg); }
 .facts { margin: 0 0 14px; display: grid; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.facts dt { color: var(--muted); }
-.facts dd { margin: 0; font-weight: 600; text-align: right; }
+.facts dt { color: var(--muted); flex: none; }
+.facts dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .msg { margin: 8px 0; font-weight: 600; }
 .msg:empty { margin: 0; }
 .msg.good { color: var(--supports); }
@@ -611,7 +611,7 @@ dialog[open]::backdrop {
 .resume-label { font: 600 12px/1.4 var(--sans); color: var(--mine); text-transform: uppercase; letter-spacing: .04em; }
 .resume-title { font: 600 17px/1.3 var(--sans); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .resume-title.claim { font-family: var(--serif); }
-.resume-ctx { font-size: 13px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.resume-ctx { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .jump { margin: 0 0 6px; }
 .jump h3, .queue-section h3 { margin: 0; padding: 0; }
 .jump .fold-title, .queue-section .fold-title { padding: 0 16px; color: var(--muted); }
@@ -653,7 +653,7 @@ dialog[open]::backdrop {
   .btn, .icon-btn, .tabs a, .fab, dialog, dialog::backdrop { transition: none !important; }
   .btn:active, .icon-btn:active, .row:active, .fab:active, .tabs a:active { transform: none; }
   .claude-take summary::after, .fold-chev { transition: none; }
-  .top, .nav-title { transition: none; }
+  .top, .nav-title, .top.scrolled .nav-title { transition: none; }
   .toast, ::view-transition-old(main-view), ::view-transition-new(main-view) { animation: none !important; }
 }
 
@@ -795,7 +795,7 @@ dialog[open]::backdrop {
 /* Dark: a white knob on the light green track is under 3:1; use the ink that
    is drawn on the accent (its contrast floor is checked). */
 @media (prefers-color-scheme: dark) { .switch[aria-checked="true"] .switch-knob { background: var(--accent-ink); } }
-.switch::after { content: ""; position: absolute; inset: -7px -2px; }
+.switch::after { content: ""; position: absolute; inset: -7px 0; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
 
 /* ---------- music (wave 6) ---------- */
@@ -884,6 +884,17 @@ body.has-player .toast { bottom: calc(88px + var(--dock-h) + env(safe-area-inset
 .search::after { width: 8px; height: 2px; background: currentColor; left: 26px; top: calc(50% + 5px); transform: rotate(45deg); }
 .search input { padding-left: 42px; color: var(--ink); background: var(--surface); border-radius: 14px; min-height: 48px; font-size: 16px; }
 .search input::placeholder { color: var(--muted); opacity: 1; }
+/* Keep the first map clear of the floating tabs on short phones. Only the
+   non-interactive counts move. Larger text can wrap the search to a new line. */
+@media (max-height: 740px) and (max-width: 480px) {
+  #view:has(> .library-totals) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; padding-top: 10px; }
+  #view:has(> .library-totals) > .page-title { margin: 0; }
+  #view:has(> .library-totals) > .search { flex: 1 0 11em; min-width: 0; margin: 0; }
+  #source-browse, #source-results, .library-totals, .source-line { flex-basis: 100%; min-width: 0; }
+  .library-totals { order: 1; }
+  .source-line { order: 2; }
+  #source-browse > .map-bar { margin-top: 8px; }
+}
 .map-options { margin-bottom: 6px; }
 .map-options summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 5px;

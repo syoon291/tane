@@ -12,10 +12,10 @@ import * as db from "./db.js";
 import { diffStores } from "./merge.js";
 import { esc, when } from "./ui.js";
 import { reloadDue } from "./sync.js";
-import { FILE_STORES, countRecords } from "./backup.js";
+import { FILE_STORES, validateStores } from "./backup.js";
 import { RESOLVERS } from "./progress.js";
 import { ACCOUNT_URL, ACCOUNT_KEY } from "./account-config.js";
-import { configured, sendCode, verifyCode, refreshSession, sessionFromLink, needsRefresh, signOut, deleteAccount, cloudSync, looksLikeEmail, looksLikeCode } from "./account.js";
+import { configured, sendCode, verifyCode, refreshSession, sessionFromLink, needsRefresh, signOut, deleteAccount, cloudSync, storesToRows, looksLikeEmail, looksLikeCode } from "./account.js";
 
 const CFG = { url: ACCOUNT_URL, key: ACCOUNT_KEY };
 // The owner's stores and the tombstones: what a backup and the notes sync carry.
@@ -28,10 +28,15 @@ const KEY_PATHS = Object.fromEntries(FILE_STORES.map((n) => [n, db.KEY_PATHS[n]]
 let busy = false;
 let note = { msg: "", tone: "" };
 let pendingEmail = "";
-// For the Mine sync line (read without waiting): the last sync failure, and
-// whether this device syncs with the signed-in account.
+// Bind a tap to the account shown on the sheet, even if another tab signs
+// in while the sheet is open. Never put session tokens in the markup.
+let displayed;
+// For the Mine sync line (read without waiting): the last sync failure,
+// whether this device syncs with the signed-in account, and whether it holds
+// another account's un-erased data.
 let lastError = "";
 let linked = false;
+let otherAccount = false;
 // demo: () => true while the demo library shows (no account, ever).
 let hooks = { demo: () => true, rerender: () => {}, restored: () => {}, erased: () => {} };
 
@@ -48,18 +53,36 @@ const rerender = async () => { try { await hooks.rerender(); } catch (e) { conso
 export async function loadAccountStatus() {
   if (!accountsOn()) return;
   try {
-    lastError = (await db.getDevice("accountSyncError", "")) || "";
-    const session = await db.getDevice("accountSession", null);
-    linked = !!session && (await db.getDevice("accountOwner", null)) === session.user.id;
-  } catch { lastError = ""; linked = false; }
+    const { session, owner, lastError: error } = await state();
+    linked = !!session && owner === session.user.id;
+    otherAccount = !!session && !!owner && owner !== session.user.id;
+    lastError = linked ? error || "" : "";
+  } catch { lastError = ""; linked = false; otherAccount = false; }
 }
-export const accountError = () => (accountsOn() ? lastError : "");
+export const accountError = () => (accountsOn() && !otherAccount ? lastError : "");
 export const accountLinked = () => accountsOn() && linked;
+export const accountOther = () => accountsOn() && otherAccount;
 
-async function setError(msg) {
-  lastError = msg;
-  if (msg) await db.setDevice("accountSyncError", msg); else await db.delDevice("accountSyncError");
+const changedAccount = () => new Error("The account on this phone changed. Reopen Account before trying again.");
+
+// One action follows the same owner, sign-in and erase generation. Only its
+// own successful device transactions may advance the session or ownership.
+async function currentAccount(expected) {
+  const [session, owner, era] = await Promise.all([
+    db.getDevice("accountSession", null), db.getDevice("accountOwner", null),
+    hooks.era ? db.getMeta("syncEra", null) : db.ensureSyncEra(),
+  ]);
+  if (!era || (hooks.era && hooks.era() !== era) || (expected?.era && expected.era !== era)) {
+    throw new Error("This phone's data changed. Reload before syncing or changing accounts.");
+  }
+  if (expected && (session?.user.id !== expected.session?.user.id ||
+      session?.refreshToken !== expected.session?.refreshToken || owner !== expected.owner)) throw changedAccount();
+  return { session, owner, era };
 }
+
+const guards = ({ session, owner }) => ({
+  expectOwner: owner, expectUser: session?.user.id ?? null, expectRefresh: session?.refreshToken,
+});
 
 // The privacy note, shown before the first sign-in and after.
 const PRIVACY = `
@@ -70,19 +93,17 @@ const PRIVACY = `
       <li><strong>What you write yourself</strong>: your notes, your own ideas, covered and priority marks, which pages you opened and when (for "recent" and progress), your collections, the verses you keep, add or set aside with your own words and memorizing progress, and the music you pick (ambiances and songs). Nothing else: no name, phone number, location or contacts. The idea library itself is not sent.</li>
       <li><strong>Sign-in records</strong> the sign-in service keeps for security: when you signed in, your IP address and kind of browser.</li>
       <li><strong>Who can see it:</strong> only you, through the app; the database refuses your entries to anyone else signed in. The owner, who invited you, runs the database, so they could technically look, and they won't.</li>
-      <li><strong>Where:</strong> on your phone, in a database run by Supabase in Tokyo, Japan, and in a nightly encrypted backup only the owner can open.</li>
+      <li><strong>Where:</strong> on your phone, in a database run by Supabase in Tokyo, Japan, and in any encrypted backups. Only the owner can open those backups.</li>
       <li><strong>No ads, analytics or trackers.</strong></li>
-      <li><strong>Export</strong> your data any time (Export backup, below). <strong>Delete my account</strong> removes you and everything you wrote, in every app at once; the encrypted backups that still hold it are replaced over 14 days.</li>
+      <li><strong>Export</strong> your data any time (Export backup, below). <strong>Delete my account</strong> removes your account and its data from all apps on this service. Copies on your devices can remain. Encrypted backups normally expire after 14 days. Delayed backups can extend that window.</li>
     </ul>
   </details>`;
 
 async function state() {
-  return {
-    session: await db.getDevice("accountSession", null),
-    owner: await db.getDevice("accountOwner", null),
-    lastSyncedAt: await db.getDevice("accountLastSyncedAt", null),
-    lastError: await db.getDevice("accountSyncError", null),
-  };
+  const [account, lastSyncedAt, lastError] = await Promise.all([
+    currentAccount(), db.getDevice("accountLastSyncedAt", null), db.getDevice("accountSyncError", null),
+  ]);
+  return { ...account, lastSyncedAt, lastError };
 }
 
 const HEAD = `<h3 id="account-h" tabindex="-1">Account</h3>`;
@@ -92,6 +113,7 @@ export async function accountSection() {
   let s;
   try { s = await state(); }
   catch (e) { return `<section class="sheet-sec" aria-labelledby="account-h">${HEAD}<p class="msg bad" role="status">${esc(`Accounts are unavailable: ${e.message}`)}</p></section>`; }
+  if (!busy) displayed = s;
   const status = `<p class="msg ${note.tone}" role="status">${esc(busy ? "Working…" : note.msg)}</p>`;
   const off = busy ? " disabled" : "";
   if (!s.session) {
@@ -132,10 +154,10 @@ export async function accountSection() {
       ${HEAD}
       <dl class="facts">
         <div><dt>Signed in as</dt><dd>${esc(s.session.user.email || "your account")}</dd></div>
-        <div><dt>Last synced</dt><dd>${s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "not yet"}</dd></div>
+        <div><dt>Last synced</dt><dd>${!other && s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "not yet"}</dd></div>
       </dl>
-      ${other ? `<p class="hint">The data on this phone was synced with a different account, so it is not sent to this one. Erase it here to start this account on this phone (your other account keeps its copy).</p>` : ""}
-      ${s.lastError ? `<p class="msg bad">Last automatic sync failed: ${esc(s.lastError)}</p>` : ""}
+      ${other ? `<p class="hint">This phone's data belongs to another account. Export a backup before erasing it. Unsynced changes will be lost.</p>` : ""}
+      ${!other && s.lastError ? `<p class="msg bad">Last automatic sync failed: ${esc(s.lastError)}</p>` : ""}
       ${!other && s.owner ? `<p class="hint">Syncs on its own once a day when you open tane. A sync merges: records from both sides are kept, the newer edit wins, and deletes carry over.</p>` : ""}
       ${!other && !s.owner ? `<p class="hint">Sync now once to send what you wrote on this phone to your account and turn on the daily sync.</p>` : ""}
       <div class="btn-row">
@@ -149,53 +171,56 @@ export async function accountSection() {
 }
 
 async function run(job) {
-  if (busy) return;
+  if (busy || !accountsOn()) return;
+  const expected = displayed;
   busy = true;
   say("");
-  try { await rerender(); await job(); }
+  try { await rerender(); await job(await currentAccount(expected)); }
   catch (e) { say(e.message, "bad"); }
   finally { busy = false; await loadAccountStatus(); await rerender(); }
 }
 
 // ---------- session ----------
 
-async function refresh(session) {
+async function refresh(account) {
+  await currentAccount(account);
+  const { session } = account;
   let next;
   try { next = await refreshSession(CFG, session); }
   catch (e) {
-    // Another tab (or call) may have rotated the refresh token first: its
-    // newer session is good, so use it rather than forget it.
-    const stored = await db.getDevice("accountSession", null);
-    if (stored && stored.refreshToken !== session.refreshToken) return stored;
-    // The sign-in is gone for good (revoked, expired, account deleted): forget it.
-    if (e.status === 400 || e.status === 401 || e.status === 403) await db.delDevice("accountSession");
+    // Never adopt or forget a newer sign-in, even for the same person.
+    if (e.status === 400 || e.status === 401 || e.status === 403) {
+      await currentAccount(account);
+      if (!await db.updateSyncDevice({}, ["accountSession"], guards(account))) throw changedAccount();
+      account.session = null;
+    }
     throw e;
   }
-  // Keep what another tab did meanwhile: a newer session wins, a sign-out stays.
-  const stored = await db.getDevice("accountSession", null);
-  if (!stored) throw new Error("You are signed out. Sign in again.");
-  if (stored.refreshToken !== session.refreshToken) return stored;
-  await db.setDevice("accountSession", next);
-  return next;
+  await currentAccount(account);
+  if (next.user.id !== session.user.id || !await db.updateSyncDevice({ accountSession: next }, [], guards(account))) throw changedAccount();
+  account.session = next;
 }
 
-async function withSession(fn) {
-  let session = await db.getDevice("accountSession", null);
-  if (!session) throw new Error("You are signed out. Sign in again.");
-  if (needsRefresh(session)) session = await refresh(session);
-  try { return await fn(session); }
+async function withSession(account, fn) {
+  if (!account.session) throw new Error("You are signed out. Sign in again.");
+  if (needsRefresh(account.session)) await refresh(account);
+  await currentAccount(account);
+  try { return await fn(account.session); }
   catch (e) {
     if (e.status !== 401) throw e;
-    return fn(await refresh(session));
+    await refresh(account);
+    await currentAccount(account);
+    return fn(account.session);
   }
 }
 
-async function signedIn(session) {
-  await db.setDevice("accountSession", session);
+async function signedIn(account, session) {
+  await currentAccount(account);
+  if (!await db.updateSyncDevice({ accountSession: session }, [], guards(account))) throw changedAccount();
+  account.session = session;
   pendingEmail = "";
-  const owner = await db.getDevice("accountOwner", null);
-  if (owner && owner !== session.user.id) { say("Signed in. This phone's data belongs to another account, so it was not synced.", "good"); return; }
-  await accountSync({ interactive: true, fresh: true });
+  if (account.owner && account.owner !== session.user.id) { say("Signed in. This phone's data belongs to another account, so it was not synced.", "good"); return; }
+  await accountSync(account, { interactive: true, fresh: true });
 }
 
 // ---------- actions ----------
@@ -205,9 +230,11 @@ export function handleAccountSubmit(form) {
   const kind = form.dataset.form;
   if (kind === "account-email") {
     const email = form.elements.email.value.trim().toLowerCase();
-    run(async () => {
+    run(async (account) => {
+      if (account.session) throw changedAccount();
       if (!looksLikeEmail(email)) { say("That does not look like an email address.", "bad"); return; }
       await sendCode(CFG, email);
+      await currentAccount(account);
       pendingEmail = email;
       say("Code sent. Check your email.", "good");
     });
@@ -215,9 +242,10 @@ export function handleAccountSubmit(form) {
   }
   if (kind === "account-code") {
     const code = form.elements.code.value.replace(/\s/g, "");
-    run(async () => {
+    run(async (account) => {
+      if (account.session) throw changedAccount();
       if (!looksLikeCode(code)) { say("The code is 6 digits.", "bad"); return; }
-      await signedIn(await verifyCode(CFG, pendingEmail, code));
+      await signedIn(account, await verifyCode(CFG, pendingEmail, code));
     });
     return true;
   }
@@ -228,34 +256,42 @@ export function handleAccountSubmit(form) {
 export function handleAccountAct(act) {
   if (act === "account-resend") { run(async () => { await sendCode(CFG, pendingEmail); say("New code sent.", "good"); }); return true; }
   if (act === "account-other") { pendingEmail = ""; say(""); rerender(); return true; }
-  if (act === "account-sync") { run(() => accountSync({ interactive: true })); return true; }
+  if (act === "account-sync") { run(account => accountSync(account, { interactive: true })); return true; }
   if (act === "account-erase") { run(eraseForThisAccount); return true; }
   if (act === "account-signout") {
-    run(async () => {
-      if (!confirm("Sign out? What you wrote stays on this phone, and only this account can sync it again.")) return;
-      const session = await db.getDevice("accountSession", null);
-      const linked = !!session && (await db.getDevice("accountOwner", null)) === session.user.id;
+    run(async (account) => {
+      const { session, owner } = account;
+      if (!session) throw changedAccount();
+      if (!confirm("Sign out? Your data stays on this phone unless you choose to erase it.")) return;
+      const linked = owner === session.user.id;
       // Send the latest edits up first, so the account's copy is current
       // before an erase below.
-      let synced = false;
+      let saved;
       if (linked) {
-        try { await accountSync({ interactive: false }); synced = true; }
+        try { saved = await accountSync(account, { interactive: false }); }
         catch (e) { console.warn("tane: last sync before sign-out failed", e.message); }
       }
-      const current = (await db.getDevice("accountSession", null)) || session;
+      await currentAccount(account);
       // Best effort: the sign-in is forgotten here even if the server cannot be reached.
-      if (current) await signOut(CFG, current).catch((e) => console.warn("tane: sign-out did not reach the server", e.message));
-      await db.delDevice("accountSession");
-      await setError("");
-      const keeps = synced ? "your account keeps its copy"
-        : linked ? "the last sync failed, so edits since your last sync are only on this phone and would be lost"
-        : "this phone's data was never sent to your account, so erasing it loses it";
-      // A shared phone: the next person should not be able to read this one's notes.
-      if (confirm(`Signed out. Also erase tane's data on this phone (what you wrote, the library and the tane-data link)? Do this if someone else uses this phone: ${keeps}.`)) {
-        await eraseLocal();
+      if (account.session) await signOut(CFG, account.session).catch((e) => console.warn("tane: sign-out did not reach the server", e.message));
+      await currentAccount(account);
+      if (!await db.updateSyncDevice({}, ["accountSession", "accountSyncError"], guards(account))) throw changedAccount();
+      account.session = null;
+      lastError = "";
+      // A different tab can save during logout, after a successful sync.
+      let snapshot;
+      try { snapshot = await eraseSnapshot(account); }
+      catch { say("Signed out. Could not check for unsynced edits. This phone kept its data. Export a backup before erasing.", "bad"); return; }
+      const synced = saved && !diffStores(saved, snapshot, KEY_PATHS).length;
+      const warning = synced ? "Your account keeps its copy."
+        : (linked ? "The last sync may be incomplete." : owner ? "This data belongs to another account." : "This phone has not synced with your account.") +
+          " Any unsynced edits will be lost. Choose Cancel to keep them and export a backup.";
+      if (confirm(`Signed out. Also erase tane's data on this phone (what you wrote, the library and the tane-data link)? ${warning}`)) {
+        await eraseLocal(account, snapshot);
         say("Signed out, and this phone's data erased.", "good");
       } else {
-        say("Signed out.", "good");
+        if (synced) say("Signed out.", "good");
+        else say("Signed out. This phone kept its data. Export a backup before erasing.", "bad");
       }
     });
     return true;
@@ -264,41 +300,79 @@ export function handleAccountAct(act) {
   return false;
 }
 
-// Everything tane keeps on this phone: the owner's stores and tombstones,
-// the cached library, and the tane-data link with its sync state (the token
-// reaches the owner's private repo, so it must not stay for the next person).
-const DEVICE_KEYS = ["githubToken", "notesSha", "notesSyncedAt", "notesSyncError", "notesPending", "widgetKey", "widgetSentAt", "widgetError", "accountOwner", "accountLastSyncedAt", "accountSyncError"];
-async function eraseLocal() {
-  await db.replaceAll({ ...Object.fromEntries(FILE_STORES.map((n) => [n, []])), library: [] });
-  for (const k of DEVICE_KEYS) await db.delDevice(k);
+// Everything tane keeps on this phone: every IndexedDB store (owner stores,
+// tombstones, cached library, meta) and the tane-data link with its sync state
+// (the token reaches the owner's private repo, so it must not stay for the next
+// person). Uses clear/delete transactions only, so erase stays quota-safe.
+const DEVICE_KEYS = ["githubToken", "notesSha", "notesSyncedAt", "notesSyncError", "notesPending", "widgetKey", "widgetSentAt", "widgetError", "accountLastSyncedAt", "accountSyncError"];
+async function eraseSnapshot(account) {
+  const { stores, era } = await db.dumpWithEra(FILE_STORES);
+  if (era !== account.era) throw changedAccount();
+  await currentAccount(account);
+  return stores;
+}
+async function eraseLocal(account, snapshot) {
+  await currentAccount(account);
+  // The device settings and the notes live in separate databases. Unlink first
+  // but keep ownership until the clear commits. A failed clear must leave the
+  // old records locked to their owner, even after a reload.
+  if (!await db.updateSyncDevice({}, DEVICE_KEYS, guards(account))) throw changedAccount();
+  hooks.beforeErase?.();
+  try {
+    await db.replaceAll(Object.fromEntries(Object.keys(db.KEY_PATHS).map((n) => [n, []])), account.era, snapshot);
+  } catch (err) {
+    throw new Error(`Unlinked from tane-data. This phone's data could not be erased. ${err.message}`);
+  }
   lastError = "";
-  await hooks.erased();
+  linked = false;
+  otherAccount = false;
+  // Once the clear commits, discard the old in-memory data even if the final
+  // device transaction fails. The old ownership lock is safe to retry.
+  try {
+    if (!await db.updateSyncDevice({}, ["accountOwner"], guards(account))) throw changedAccount();
+  } finally {
+    await hooks.erased();
+  }
 }
 
-async function eraseForThisAccount() {
-  if (!confirm("Erase all tane data on this phone (what was written here, the library and the tane-data link)? It belongs to another account, which keeps its copy as of its last sync; edits here since then are lost. Then this account's data comes down here.")) return;
-  await eraseLocal();
-  await accountSync({ interactive: true });
+async function eraseForThisAccount(account) {
+  const { session, owner } = account;
+  if (!session || !owner || owner === session.user.id) throw changedAccount();
+  const snapshot = await eraseSnapshot(account);
+  if (!confirm("Erase all tane data on this phone (what was written here, the library and the tane-data link)? It belongs to another account. Anything that has not reached that account will be lost. Then this account's data comes down here.")) return;
+  await eraseLocal(account, snapshot);
+  await accountSync(await currentAccount({ session, owner: null }), { interactive: true });
 }
 
-async function deleteMine() {
-  const session = await db.getDevice("accountSession", null);
+async function deleteMine(account) {
+  const { session } = account;
   if (!session) throw new Error("You are signed out. Sign in again.");
   if (!confirm(`Delete the account ${session.user.email}? This removes you and everything you wrote, in tane and the owner's other apps, from the database. It cannot be undone.`)) return;
-  await withSession((s) => deleteAccount(CFG, s));
+  await withSession(account, (s) => deleteAccount(CFG, s));
   // accountOwner stays (the deleted account's id): kept data can then never go
   // up to whoever signs in next, only be erased.
   try {
-    for (const k of ["accountSession", "accountLastSyncedAt"]) await db.delDevice(k);
-    await setError("");
+    await currentAccount(account);
+    if (!await db.updateSyncDevice({}, ["accountSession", "accountLastSyncedAt", "accountSyncError"], guards(account))) {
+      say("Account deleted. The sign-in on this phone changed.", "good"); return;
+    }
+    account.session = null;
+    lastError = "";
+    linked = false;
+    otherAccount = false;
   } catch (e) {
     console.warn("tane: account deleted, but the local sign-in could not be cleared", e);
+    say("Account deleted. Could not clear the sign-in on this phone.", "bad");
+    return;
   }
-  if (confirm("Your account is deleted. Also erase tane's data on this phone (what you wrote, the library and the tane-data link)?")) {
-    await eraseLocal();
+  let snapshot;
+  try { snapshot = await eraseSnapshot(account); }
+  catch { say("Account deleted. This phone kept its data. Export a backup before erasing.", "bad"); return; }
+  if (confirm("Your account is deleted. Also erase tane's data on this phone (what you wrote, the library and the tane-data link)? Choose Cancel to keep it and export a backup.")) {
+    await eraseLocal(account, snapshot);
     say("Account deleted, and this phone's data erased.", "good");
   } else {
-    say("Account deleted. This phone keeps its copy, which no other account can sync.", "good");
+    say("Account deleted. This phone kept its data.", "good");
   }
 }
 
@@ -308,35 +382,67 @@ async function deleteMine() {
 // upload what changed and apply the merge here. A device not linked to any
 // account yet asks before sending its data up (fresh: right after signing
 // in), and a device linked to another account never syncs.
-async function accountSync({ interactive, fresh = false }) {
-  await withSession(async (session) => {
-    const owner = await db.getDevice("accountOwner", null);
-    if (owner && owner !== session.user.id) throw new Error("This phone's data belongs to another account. Erase it in Data > Account to use this one.");
+async function accountSync(account, { interactive, fresh = false }) {
+  let firstSnapshot;
+  return withSession(account, async (session) => {
+    if (account.owner && account.owner !== session.user.id) throw new Error("This phone's data belongs to another account. Erase it in Data > Account to use this one.");
     const now = new Date();
-    const local = await db.dump(FILE_STORES);
-    if (!owner) {
+    // A tab left open before erasure must not sync another person's new data.
+    const startEra = account.era;
+    const user = session.user.id;
+    const assertSameAccount = () => currentAccount(account);
+    const { stores: local, era } = firstSnapshot ?? await db.dumpWithEra(FILE_STORES);
+    if (!startEra || era !== startEra) throw new Error("This phone's data changed. Reload before syncing.");
+    await assertSameAccount();
+    if (!account.owner && !firstSnapshot) {
       if (!interactive) return;
-      const n = Object.values(countRecords(local)).reduce((a, b) => a + b, 0);
-      if (n > 0 && !confirm(`Send what you wrote on this phone (${n} ${n === 1 ? "record" : "records"}) to the account ${session.user.email}? It is merged with anything already there: records from both are kept, and where both have the same one, the newer edit wins.`)) {
+      const n = storesToRows(local, KEY_PATHS).size;
+      if (n > 0 && !confirm(`Send ${n} ${n === 1 ? "record" : "records"} from this phone to ${session.user.email}? Sync keeps the newer edit and carries over deletions. Only this account can sync this phone's data until you erase it.`)) {
         say(fresh ? "Signed in. Nothing was sent: Sync now when you're ready." : "Sync cancelled. Nothing changed.");
         return;
       }
     }
-    const { merged, pushed } = await cloudSync(CFG, session, local, KEY_PATHS, fetch, RESOLVERS);
-    // Another tab may have erased this phone or linked it elsewhere meanwhile.
-    if ((await db.getDevice("accountOwner", null)) !== owner) throw new Error("This phone's account changed while syncing. Nothing here was changed: sync again.");
-    // The account has the merged copy now: link this device before applying it.
-    await db.setDevice("accountOwner", session.user.id);
-    let applied, skipped;
-    try { ({ applied, skipped } = await db.applyChanges(diffStores(local, merged, KEY_PATHS))); }
+    // A push can return 401 after reserving ownership. A token refresh
+    // must not expand that first upload to include edits made since consent.
+    if (!account.owner) firstSnapshot = { stores: local, era };
+    const reserveOwner = async () => {
+      await assertSameAccount();
+      if (account.owner) return;
+      // A failed request can still have committed on the server. Reserve the
+      // link after consent, before any upload, even if a later batch fails.
+      if (!await db.updateSyncDevice({ accountOwner: user }, [], guards(account))) {
+        throw changedAccount();
+      }
+      account.owner = user;
+      await assertSameAccount();
+    };
+    const { merged, pushed, written } = await cloudSync(CFG, session, local, KEY_PATHS, fetch, RESOLVERS, {
+      beforeRequest: assertSameAccount, beforePush: reserveOwner, validate: validateStores,
+    });
+    if (written !== pushed) throw new Error(`Your account saved ${written} of ${pushed} records. Sync again before erasing this phone.`);
+    await reserveOwner();
+    let applied, skipped, cancelled, changed;
+    try {
+      ({ applied, skipped, cancelled, changed } = await db.applyChanges(diffStores(local, merged, KEY_PATHS), {
+        expectEra: startEra, markPending: true,
+      }));
+    }
     catch (e) { throw new Error(`Saved to your account, but this phone could not be updated: ${e.message} Sync again to finish.`); }
-    // What came from the account goes on to tane-data with the next notes sync.
-    if (applied) { await db.setDevice("notesPending", true); await hooks.restored(); }
-    // A record edited while syncing stays as it is here; the next sync sends it.
-    if (!skipped) await db.setDevice("accountLastSyncedAt", now.toISOString());
-    await setError("");
-    const parts = [pushed ? `${pushed} sent` : "", applied ? `${applied} updated from your account` : ""].filter(Boolean);
-    say(`${fresh ? "Signed in and synced." : "Synced."}${parts.length ? ` ${parts.join(", ")}.` : ""}${skipped ? " Some records changed while syncing; they go out on the next sync." : ""}`, "good");
+    if (cancelled || (await db.getMeta("syncEra", null)) !== startEra) throw changedAccount();
+    if (changed) await hooks.restored();
+    // applyChanges only checks the keys it changed. A new note, an edit to
+    // a pushed key or a new deletion can also make the merge incomplete.
+    const current = await db.dumpWithEra(FILE_STORES);
+    if (current.era !== startEra) throw changedAccount();
+    if (skipped || diffStores(merged, current.stores, KEY_PATHS).length) {
+      throw new Error("Some records changed while syncing. Sync again to save the latest edits.");
+    }
+    if (!await db.updateSyncDevice({ accountLastSyncedAt: now.toISOString() },
+      ["accountSyncError"], guards(account))) throw changedAccount();
+    lastError = "";
+    const parts = [written ? `${written} sent` : "", applied ? `${applied} updated from your account` : ""].filter(Boolean);
+    say(`${fresh ? "Signed in and synced." : "Synced."}${parts.length ? ` ${parts.join(", ")}.` : ""}`, "good");
+    return merged;
   });
 }
 
@@ -345,17 +451,22 @@ async function accountSync({ interactive, fresh = false }) {
 // never thrown.
 export async function accountAutoSync(now = new Date()) {
   if (!accountsOn() || navigator.onLine === false) return;
+  let account;
   try {
-    const session = await db.getDevice("accountSession", null);
-    const owner = await db.getDevice("accountOwner", null);
+    account = await currentAccount();
+    const { session, owner } = account;
     if (!session || owner !== session.user.id || !reloadDue(await db.getDevice("accountLastSyncedAt", null), now)) return;
     if (busy) return;
     busy = true;
-    try { await accountSync({ interactive: false }); }
+    try { await accountSync(account, { interactive: false }); }
     finally { busy = false; }
   } catch (e) {
-    try { await setError(e.message); }
-    catch (e2) { lastError = e.message; console.warn("tane: account sync failed and its error could not be saved", e, e2); }
+    if (account?.session && account.owner === account.session.user.id) {
+      try {
+        await currentAccount(account);
+        await db.updateSyncDevice({ accountSyncError: e.message }, [], guards(account));
+      } catch (e2) { console.warn("tane: account sync failed and its error could not be saved", e, e2); }
+    }
   }
   note = { msg: "", tone: "" };
   await loadAccountStatus();
@@ -376,13 +487,15 @@ export async function acceptSignInLink(hash) {
   if (busy) return true;
   busy = true;
   try {
+    const account = await currentAccount();
     const session = await sessionFromLink(CFG, params);
+    await currentAccount(account);
     // Anyone invited can send a link that signs in to their own account, so ask.
     if (!confirm(`Sign in to tane as ${session.user.email}?`)) { say("Not signed in."); return true; }
-    await signedIn(session);
+    await signedIn(account, session);
   }
   catch (e) { say(e.message, "bad"); }
-  finally { busy = false; await loadAccountStatus(); }
+  finally { busy = false; await loadAccountStatus(); await rerender(); }
   return true;
 }
 

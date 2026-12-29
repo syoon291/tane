@@ -7,7 +7,7 @@
 // so is meta. The GitHub token lives in a separate device-only database
 // (db.js) that a backup never reads. The same file format is what notes sync
 // writes to tane-data app/latest.json.
-import { TOMBSTONES } from "./merge.js";
+import { TOMBSTONES, tombstoneId } from "./merge.js";
 import { validAmbiance, validSong } from "./music.js";
 
 export const APP_ID = "tane";
@@ -41,7 +41,12 @@ export function parseBackup(text) {
   if (!data || typeof data !== "object" || Array.isArray(data) || data.app !== APP_ID) return { ok: false, error: "That file is not a tane backup." };
   if (!Number.isInteger(data.schema) || data.schema < 1) return { ok: false, error: "The backup has no valid schema version." };
   if (data.schema > SCHEMA) return { ok: false, error: "The backup comes from a newer version of tane. Update the app first." };
-  const stores = data.stores;
+  return validateStores(data.stores) ?? { ok: true, backup: data };
+}
+
+// File imports and account restores share the same owner records. Return an
+// error before merge or upload, or null if every supplied section is valid.
+export function validateStores(stores) {
   if (!stores || typeof stores !== "object" || Array.isArray(stores)) return { ok: false, error: "The backup has no data." };
   for (const [name, records] of Object.entries(stores)) {
     if (!FILE_STORES.includes(name)) return { ok: false, error: `The backup has an unknown section "${name}".` };
@@ -66,15 +71,22 @@ export function parseBackup(text) {
     // An ambiance names its item and a Spotify link; a song its item, its words and a whole play count.
     if (name === "ambiances" && records.some((r) => !validAmbiance(r))) return { ok: false, error: `The "${name}" section has an ambiance without its item or Spotify link.` };
     if (name === "songs" && records.some((r) => !validSong(r))) return { ok: false, error: `The "${name}" section has a song without its item, name or play count.` };
-    if (name === "deleted" && records.some((r) => typeof r.store !== "string" || typeof r.at !== "string")) return { ok: false, error: `The "${name}" section has a bad record.` };
+    if (name === TOMBSTONES && records.some((r) => !validTombstone(r))) return { ok: false, error: `The "${name}" section has a bad record.` };
     if (records.some((r) => ("text" in r && typeof r.text !== "string") || ("links" in r && (!Array.isArray(r.links) || r.links.some((l) => !l || typeof l !== "object"))))) return { ok: false, error: `The "${name}" section has a record with bad text or links.` };
   }
   if (!Object.keys(stores).length) return { ok: false, error: "The backup has no data." };
-  return { ok: true, backup: data };
+  return null;
 }
 
 function validKey(k) {
   return (typeof k === "string" && k !== "") || (typeof k === "number" && Number.isFinite(k));
+}
+
+// Merge matches by id, while account sync addresses the row by store and key.
+// Both must refer to the same owner record.
+function validTombstone({ id, store, key, at }) {
+  return OWNER_STORES.includes(store) && validKey(key) && id === tombstoneId(store, key)
+    && typeof at === "string" && Number.isFinite(Date.parse(at));
 }
 
 export function countRecords(stores) {

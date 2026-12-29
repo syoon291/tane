@@ -303,3 +303,20 @@ test("future-clock timestamps over a year ahead are clamped on row conversion an
   const again = await cloudSync(CFG, SESSION, first.merged, KP, be.fetchFn);
   assert.equal(again.pushed, 0);
 });
+
+test("a suspended tab rechecks the account between every page and upload batch", async () => {
+  for (const kind of ["read", "write"]) {
+    let active = true;
+    let requests = 0;
+    const guard = () => { if (!active) throw new Error("changed"); };
+    const deliver = async () => {
+      active = false;
+      requests++;
+      return json(200, kind === "read" ? Array(1000).fill({}) : 500);
+    };
+    await assert.rejects(kind === "read"
+      ? pullRows(CFG, SESSION, deliver, guard)
+      : pushRows(CFG, SESSION, Array(501).fill({}), deliver, guard), /changed/);
+    assert.equal(requests, 1);
+  }
+});

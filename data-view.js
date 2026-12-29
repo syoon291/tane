@@ -5,7 +5,7 @@
 import { $, esc, when, closeBtn, announce, downloadFile } from "./ui.js";
 import { REPO, LIBRARY_PATH, APP_PATH, WIDGET_PATH, looksLikeToken } from "./sync.js";
 import { buildBackup, backupFileName, parseBackup, countRecords, OWNER_STORES, FILE_STORES } from "./backup.js";
-import { dump, applyChanges, setDevice, KEY_PATHS } from "./db.js";
+import { dumpWithEra, applyChanges, KEY_PATHS } from "./db.js";
 import { mergeStores, diffStores } from "./merge.js";
 import { RESOLVERS } from "./progress.js";
 import { plural } from "./library.js";
@@ -59,6 +59,8 @@ export function initDataSheet(appApi) {
     },
     // The account sync changed records here: reload them, and send them on to tane-data.
     restored: async () => { await app.mine.refresh(); app.mine.scheduleSync(); },
+    era: () => app.mine.era,
+    beforeErase: () => app.beforeErase?.(),
     erased: () => app.erased(),
   });
   dialog().addEventListener("click", (e) => { if (e.target === dialog()) dialog().close(); });
@@ -210,9 +212,14 @@ function copyWidgetScript() {
 
 async function renderSheet() {
   const st = app.state;
-  let counts = {};
-  try { counts = countRecords(await dump(OWNER_STORES)); } catch {}
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  let count = "count unavailable";
+  try {
+    const { stores, era } = await dumpWithEra(OWNER_STORES);
+    if (era === app.mine.era) {
+      const total = Object.values(countRecords(stores)).reduce((a, b) => a + b, 0);
+      count = total ? plural(total, "record") : "nothing yet";
+    }
+  } catch { /* keep the other Data controls available */ }
   sheet().innerHTML = `
     <div class="sheet-head"><h2 id="data-title" tabindex="-1">Data</h2>${closeBtn}</div>
     <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
@@ -224,7 +231,7 @@ async function renderSheet() {
     ${widgetSection(st)}
     <section class="sheet-sec" aria-labelledby="backup-h">
       <h3 id="backup-h">Backup</h3>
-      <p class="hint">${accountsOn() && !st.demo ? "This is also the export of what your account holds. " : ""}A JSON file of what you write in tane (${total ? esc(plural(total, "record")) : "nothing yet"}). The library is not in it (it reloads from tane-data), and neither is the token.${st.demo ? " Demo notes are never in it." : ""}</p>
+      <p class="hint">${accountsOn() && !st.demo ? "This is also the export of what your account holds. " : ""}A JSON file of what you write in tane (${esc(count)}). The library is not in it (it reloads from tane-data), and neither is the token.${st.demo ? " Demo notes are never in it." : ""}</p>
       <button class="btn ghost" type="button" data-act="export">Export backup</button>
       ${st.demo ? "" : `<button class="btn ghost" type="button" data-act="import">Import backup</button>`}
     </section>`;
@@ -261,7 +268,9 @@ async function onAct(act) {
     refocus("sync-notes");
     say(out.message, out.ok ? "good" : "bad");
   } else if (act === "export") {
-    const file = buildBackup(await dump(FILE_STORES));
+    const { stores, era } = await dumpWithEra(FILE_STORES);
+    if (era !== app.mine.era) { say("This device changed. Reload before exporting.", "bad"); return; }
+    const file = buildBackup(stores);
     downloadFile(backupFileName(), JSON.stringify(file, null, 2), "application/json");
     say("Backup saved.", "good");
   } else if (act === "verses-switch") {
@@ -278,6 +287,7 @@ async function onImportFile(e) {
   const file = e.target.files?.[0];
   e.target.value = "";
   if (!file) return;
+  const expected = app.mine.era;
   let text;
   try { text = await file.text(); }
   catch (err) { say(`That file could not be read: ${err?.message || err}`, "bad"); return; }
@@ -289,21 +299,25 @@ async function onImportFile(e) {
   const stores = Object.fromEntries(FILE_STORES.filter((k) => k in r.backup.stores).map((k) => [k, r.backup.stores[k]]));
   let result;
   try {
-    const local = await dump(FILE_STORES);
+    const { stores: local, era } = await dumpWithEra(FILE_STORES);
+    if (!expected || era !== expected) throw new Error("Reload before importing this file.");
     const merged = mergeStores(local, stores, KEY_PATHS, RESOLVERS);
-    result = await applyChanges(diffStores(local, merged, KEY_PATHS));
+    result = await applyChanges(diffStores(local, merged, KEY_PATHS), { expectEra: era, markPending: true });
+    if (result.cancelled) throw new Error("This device changed. Reload before importing.");
   } catch (err) { say(`Import failed, nothing changed: ${err?.message || err}`, "bad"); return; }
-  if (result.applied) {
-    // Merged notes have not reached tane-data: keep them pending until a sync does.
-    try { await setDevice("notesPending", true); }
-    catch (err) { console.warn("tane: could not mark notes pending after import", err); }
-    await app.mine.refresh();
-    app.mine.scheduleSync();
+  try {
+    if (result.changed) {
+      await app.mine.refresh();
+      app.mine.scheduleSync();
+    }
+    await renderSheet();
+  } catch {
+    say("The backup was merged. Reload to see your latest data.", "bad");
+    return;
   }
-  await renderSheet();
   const msg = result.skipped
     ? `Backup merged, but ${result.skipped} record${result.skipped === 1 ? "" : "s"} changed meanwhile and were left as they are. Import the file again to finish.`
-    : result.applied ? "Backup imported." : "Backup imported: this device already had everything in it.";
+    : result.changed ? "Backup imported." : "Backup imported: this device already had everything in it.";
   say(msg, result.skipped ? "bad" : "good");
   announce(msg);
 }
